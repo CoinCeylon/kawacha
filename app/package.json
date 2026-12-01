@@ -1,0 +1,26 @@
+{
+  "name": "@kawacha/app",
+  "version": "1.0.0",
+  "description": "Kawacha web app — big-button, trilingual (සිංහල / தமிழ் / English) savings vaults with an in-browser tech explorer",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@kawacha/core": "1.0.0",
+    "@kawacha/pq": "1.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "5.9.3",
+    "vite": "^8.3.8"
+  }
+}

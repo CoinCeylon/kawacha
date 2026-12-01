@@ -1,0 +1,32 @@
+{
+  "name": "kawacha",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Kawacha — quantum-safe, privacy-preserving time-release vaults on Cardano + Midnight (UniHack 2026)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/pq",
+    "packages/core",
+    "contracts/midnight",
+    "offchain",
+    "services/attester",
+    "app"
+  ],
+  "scripts": {
+    "test": "npm run test -w packages/pq -w packages/core -w contracts/midnight -w offchain -w services/attester",
+    "vectors": "npm run vectors -w packages/core",
+    "contracts:test": "cd contracts/cardano && aiken check",
+    "contracts:build": "cd contracts/cardano && aiken build",
+    "app:dev": "npm run dev -w app",
+    "app:build": "npm run build -w app",
+    "verify": "bash scripts/verify-all.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
+  },
+  "packageManager": "pnpm@9.15.9+sha512.68046141893c66fad01c079231128e9afb89ef87e2691d69e4d40eee228988295fd4682181bae55b58418c3a253bde65a505ec7c5f9403ece5cc3cd37dcf2531"
+}

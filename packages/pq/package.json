@@ -1,0 +1,26 @@
+{
+  "name": "@kawacha/pq",
+  "version": "1.0.0",
+  "description": "Quantum-safe signatures for Kawacha: WOTS + XMSS-style Merkle trees over BLAKE2b-256 (verifiable on Cardano), ML-DSA-87 credentials",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
+    "@scure/bip39": "^2.4.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

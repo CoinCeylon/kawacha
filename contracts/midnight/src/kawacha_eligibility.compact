@@ -1,0 +1,137 @@
+// Kawacha eligibility — prove you qualify without revealing who you are.
+//
+// An institution (university / scholarship board) issues each student a
+// credential off-chain (signed with ML-DSA-87, see packages/pq) and inserts a
+// COMMITMENT to it into this contract's Merkle tree. Each month the student
+// proves, in zero knowledge, from their own device:
+//
+//   "I hold a credential in the issuer's tree, for the CURRENT term, with an
+//    income band at or below the programme limit, and I am the beneficiary
+//    bound to vault V."
+//
+// The chain learns only: vault V is eligible for period P. Not the student's
+// name, institution, income, or which credential they hold. Attesters read
+// that public record and relay it to Cardano (validators/vault.ak).
+//
+// Every time an administrator opens a student's private file, `logAccess`
+// writes a permanent public record — transparency replaces trust.
+// (This is the privacy-access-log idea from our team's L1 design, now with
+// real zero-knowledge proofs behind it.)
+
+pragma language_version >= 0.28.0;
+
+import CompactStandardLibrary;
+
+export struct Credential {
+  term: Uint<32>,
+  incomeBand: Uint<8>,
+  institution: Bytes<32>,
+  salt: Bytes<32>
+}
+
+export struct AccessRecord {
+  actor: Bytes<32>,
+  subject: Bytes<32>,
+  purpose: Uint<8>,
+  term: Uint<32>
+}
+
+// ---- public state ---------------------------------------------------------
+export ledger issuer: Bytes<32>;
+export ledger currentTerm: Uint<32>;
+export ledger maxIncomeBand: Uint<8>;
+export ledger credentials: HistoricMerkleTree<16, Bytes<32>>;
+export ledger eligibility: Set<Bytes<32>>;
+export ledger proofsAccepted: Counter;
+export ledger accessLog: Map<Uint<64>, AccessRecord>;
+export ledger accessCount: Counter;
+
+// ---- private inputs (implemented in TypeScript, never leave the device) ----
+witness secretKey(): Bytes<32>;
+witness credentialData(): Credential;
+witness credentialPath(leaf: Bytes<32>): MerkleTreePath<16, Bytes<32>>;
+
+constructor(term: Uint<32>, maxBand: Uint<8>) {
+  issuer = disclose(issuerKey(secretKey()));
+  currentTerm = disclose(term);
+  maxIncomeBand = disclose(maxBand);
+}
+
+// ---- issuer actions -------------------------------------------------------
+export circuit issueCredential(leaf: Bytes<32>): [] {
+  assert(issuer == issuerKey(secretKey()), "only the issuer can issue");
+  credentials.insert(disclose(leaf));
+}
+
+export circuit setTerm(term: Uint<32>, maxBand: Uint<8>): [] {
+  assert(issuer == issuerKey(secretKey()), "only the issuer can change the term");
+  currentTerm = disclose(term);
+  maxIncomeBand = disclose(maxBand);
+}
+
+// Must be called BEFORE an administrator opens a student's private file.
+// The issuer's backend refuses to serve a file without a fresh log entry.
+export circuit logAccess(subject: Bytes<32>, purpose: Uint<8>): [] {
+  const actor = issuerKey(secretKey());
+  assert(issuer == actor, "only the issuer may access private files");
+  accessLog.insert(accessCount.read(), AccessRecord {
+    actor: disclose(actor),
+    subject: disclose(subject),
+    purpose: disclose(purpose),
+    term: currentTerm
+  });
+  accessCount.increment(1);
+}
+
+// ---- student action: the zero-knowledge eligibility proof -----------------
+export circuit proveEligibility(vaultId: Bytes<32>, period: Uint<64>): [] {
+  const holder = holderKey(secretKey());
+  const c = credentialData();
+  const leaf = credentialLeaf(holder, c);
+  const path = credentialPath(leaf);
+
+  assert(path.leaf == leaf, "path does not belong to this credential");
+  // Disclosing the ROOT is safe: it equals a public historic root of the tree
+  // and says nothing about which leaf (credential) produced it.
+  assert(credentials.checkRoot(disclose(merkleTreePathRoot<16, Bytes<32>>(path))), "credential was never issued");
+  assert(c.term == currentTerm, "credential is not for the current term");
+  assert(c.incomeBand <= maxIncomeBand, "income band above the programme limit");
+
+  const record = eligibilityRecord(vaultId, beneficiaryTag(holder, vaultId), period);
+  eligibility.insert(disclose(record));
+  proofsAccepted.increment(1);
+}
+
+// ---- pure helpers (exported so the app/attesters compute the same values) --
+export pure circuit holderKey(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "kawacha:holder:v1"), sk]);
+}
+
+export pure circuit issuerKey(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "kawacha:issuer:v1"), sk]);
+}
+
+export pure circuit credentialLeaf(holder: Bytes<32>, c: Credential): Bytes<32> {
+  return persistentHash<Vector<6, Bytes<32>>>([
+    pad(32, "kawacha:cred:v1"),
+    holder,
+    c.term as Field as Bytes<32>,
+    c.incomeBand as Field as Bytes<32>,
+    c.institution,
+    c.salt
+  ]);
+}
+
+// Stored in the Cardano vault datum as `beneficiary_tag` at creation.
+export pure circuit beneficiaryTag(holder: Bytes<32>, vaultId: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "kawacha:tag:v1"), holder, vaultId]);
+}
+
+export pure circuit eligibilityRecord(vaultId: Bytes<32>, tag: Bytes<32>, period: Uint<64>): Bytes<32> {
+  return persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "kawacha:elig:v1"),
+    vaultId,
+    tag,
+    period as Field as Bytes<32>
+  ]);
+}

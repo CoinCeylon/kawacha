@@ -1,0 +1,56 @@
+{
+  "manifest-version": "1",
+  "compiler-version": "0.36.1",
+  "compiler-commit": "7fa3a117c5e7efe9d2c51da04263e5f0b3509144",
+  "language-version": "0.28.0",
+  "runtime-version": "0.21.0",
+  "compiler": {
+    "type": "directory",
+    "contract-info.json": {
+      "type": "file",
+      "size": 9688,
+      "hash": "7621bd0feef04fd195eaa564d1dcbcf7bb55c1cc51d0e37024584131011e4f19"
+    }
+  },
+  "contract": {
+    "type": "directory",
+    "index.d.ts": {
+      "type": "file",
+      "size": 6282,
+      "hash": "fd9d69c42acfa61520e0a97fab6195a3ce068fb5a1dca6bb1611caa7bd2b86dc"
+    },
+    "index.js": {
+      "type": "file",
+      "size": 109417,
+      "hash": "07bf990aa0dab4690739c90737aa8b825c11ec8bbf81b6a2cd70208769a8e95a"
+    },
+    "index.js.map": {
+      "type": "file",
+      "size": 4363,
+      "hash": "60b5c7f3a7643c04bcd6e16354e309a76759421b491a66606a1ea6fe729b3812"
+    }
+  },
+  "zkir": {
+    "type": "directory",
+    "issueCredential.zkir": {
+      "type": "file",
+      "size": 3327,
+      "hash": "82b490e20bea21d76a69454f4b3eb0f620ca35af3cf78f9606afb290e9fe15c3"
+    },
+    "logAccess.zkir": {
+      "type": "file",
+      "size": 3250,
+      "hash": "6eb6c0a92c573629736fa500d0387bb48c691f15e38d75244bcf5c4876f34fde"
+    },
+    "proveEligibility.zkir": {
+      "type": "file",
+      "size": 16645,
+      "hash": "a751c9327040376ca0cab880713ad50db53fc254210edaa3f16c54dbb028c422"
+    },
+    "setTerm.zkir": {
+      "type": "file",
+      "size": 2249,
+      "hash": "10bd140baf27a8815e3ffd271de5233c1aeece1d93c645bd017518e03c2c1ec7"
+    }
+  }
+}

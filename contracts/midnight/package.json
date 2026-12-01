@@ -1,0 +1,24 @@
+{
+  "name": "@kawacha/midnight",
+  "version": "1.0.0",
+  "description": "Kawacha Midnight contract: zero-knowledge eligibility proofs + public privacy-access log",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/witnesses.ts",
+  "scripts": {
+    "compile": "compact compile +0.36.1 src/kawacha_eligibility.compact managed/kawacha_eligibility",
+    "compile:fast": "compact compile +0.36.1 --skip-zk src/kawacha_eligibility.compact managed/kawacha_eligibility",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.21.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  },
+  "exports": {
+    ".": "./src/witnesses.ts",
+    "./managed/*": "./managed/*"
+  }
+}

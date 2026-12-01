@@ -1,0 +1,15 @@
+import { useApp } from '../lib/context';
+import { BigButton } from './ui';
+
+export function Home() {
+  const { t, go } = useApp();
+  return (
+    <div className="stack">
+      <h1 className="hello">{t.hello}</h1>
+      <BigButton tone="primary" icon="🎁" title={t.homeSave} sub={t.homeSaveSub} onClick={() => go({ name: 'create' })} />
+      <BigButton icon="📦" title={t.homeBoxes} sub={t.homeBoxesSub} onClick={() => go({ name: 'boxes' })} />
+      <BigButton icon="🎓" title={t.homeReceive} sub={t.homeReceiveSub} onClick={() => go({ name: 'receive' })} />
+      <BigButton icon="🔍" title={t.homeExplore} sub={t.homeExploreSub} onClick={() => go({ name: 'explore' })} />
+    </div>
+  );
+}

@@ -1,0 +1,185 @@
+//// Receipt NFT policy — a one-shot minting policy that creates the
+//// beneficiary's "claim ticket" and, in the same transaction, checks that the
+//// new vault is WELL-FORMED (bad schedules rejected at creation, never later —
+//// the same "validate at genesis" rule our L1 applies to locked allocations).
+////
+//// Parameters:
+////   vault_hash — script hash of validators/vault.ak
+////   seed       — a UTxO the creator spends; makes the policy single-use
+////
+//// Receipt asset name (= vault id) = blake2b_256(seed.tx_id || u16(seed.index))
+
+use aiken/collection/dict
+use aiken/interval
+use aiken/collection/list
+use aiken/crypto.{ScriptHash, blake2b_256}
+use aiken/primitive/bytearray
+use cardano/address.{Script}
+use cardano/assets.{PolicyId}
+use cardano/transaction.{InlineDatum, OutputReference, Transaction}
+use kawacha/types.{BurnReceipt, MintReceipt, ReceiptAction, VaultDatum}
+
+pub fn vault_id_for(seed: OutputReference) -> ByteArray {
+  blake2b_256(
+    bytearray.concat(
+      seed.transaction_id,
+      bytearray.from_int_big_endian(seed.output_index, 2),
+    ),
+  )
+}
+
+validator receipt(vault_hash: ScriptHash, seed: OutputReference) {
+  mint(action: ReceiptAction, policy_id: PolicyId, self: Transaction) {
+    let minted = dict.to_pairs(assets.tokens(self.mint, policy_id))
+    when action is {
+      MintReceipt -> {
+        let name = vault_id_for(seed)
+        and {
+          list.any(self.inputs, fn(i) { i.output_reference == seed }),
+          minted == [Pair(name, 1)],
+          list.any(
+            self.outputs,
+            fn(o) {
+              when (o.address.payment_credential, o.datum) is {
+                (Script(h), InlineDatum(raw)) ->
+                  if h == vault_hash {
+                    expect d: VaultDatum = raw
+                    well_formed(d, policy_id, name, assets.lovelace_of(o.value))
+                  } else {
+                    False
+                  }
+                _ -> False
+              }
+            },
+          ),
+        }
+      }
+      BurnReceipt -> list.all(minted, fn(Pair(_, q)) { q < 0 })
+    }
+  }
+
+  else(_) {
+    fail
+  }
+}
+
+fn well_formed(d: VaultDatum, policy_id: PolicyId, name: ByteArray, lovelace: Int) -> Bool {
+  and {
+    d.receipt_policy == policy_id,
+    d.vault_id == name,
+    d.released == 0,
+    d.total > 0,
+    lovelace >= d.total,
+    d.tranche > 0,
+    d.period_ms > 0,
+    d.mode == 0 || d.mode == 1,
+    d.pq_next_leaf == 0,
+    d.pq_height >= 0,
+    d.pq_height <= 16,
+    d.pq_height == 0 || and {
+        bytearray.length(d.pq_root) == 32,
+        bytearray.length(d.pq_seed) == 32,
+      },
+    d.threshold >= 0,
+    d.threshold <= list.length(d.attesters),
+    list.all(d.attesters, fn(k) { bytearray.length(k) == 32 }),
+  }
+}
+
+// ---------------------------------------------------------------- tests
+
+const vh = #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+const pid = #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+fn seed_ref() -> OutputReference {
+  OutputReference {
+    transaction_id: #"0404040404040404040404040404040404040404040404040404040404040404",
+    output_index: 3,
+  }
+}
+
+fn good(name: ByteArray) -> VaultDatum {
+  VaultDatum {
+    receipt_policy: pid,
+    vault_id: name,
+    total: 100_000_000,
+    released: 0,
+    tranche: 10_000_000,
+    start_ms: 0,
+    period_ms: 2_592_000_000,
+    mode: 0,
+    pq_root: #"0000000000000000000000000000000000000000000000000000000000000000",
+    pq_seed: #"0000000000000000000000000000000000000000000000000000000000000000",
+    pq_height: 8,
+    pq_next_leaf: 0,
+    attesters: [],
+    threshold: 0,
+    beneficiary_tag: #"",
+  }
+}
+
+fn create_tx(d: VaultDatum, lovelace: Int) -> Transaction {
+  let name = vault_id_for(seed_ref())
+  Transaction {
+    ..transaction.placeholder,
+    inputs: [
+      transaction.Input {
+        output_reference: seed_ref(),
+        output: transaction.Output {
+          address: address.from_verification_key(#"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"),
+          value: assets.from_lovelace(200_000_000),
+          datum: transaction.NoDatum,
+          reference_script: None,
+        },
+      },
+    ],
+    outputs: [
+      transaction.Output {
+        address: address.from_script(vh),
+        value: assets.from_lovelace(lovelace),
+        datum: InlineDatum(d),
+        reference_script: None,
+      },
+    ],
+    mint: assets.from_asset(pid, name, 1),
+    validity_range: interval.everything,
+  }
+}
+
+test mint_receipt_for_well_formed_vault() {
+  let name = vault_id_for(seed_ref())
+  receipt.mint(vh, seed_ref(), MintReceipt, pid, create_tx(good(name), 102_000_000))
+}
+
+test mint_rejects_underfunded_vault() fail {
+  let name = vault_id_for(seed_ref())
+  receipt.mint(vh, seed_ref(), MintReceipt, pid, create_tx(good(name), 50_000_000))
+}
+
+test mint_rejects_prereleased_vault() fail {
+  let name = vault_id_for(seed_ref())
+  receipt.mint(
+    vh,
+    seed_ref(),
+    MintReceipt,
+    pid,
+    create_tx(VaultDatum { ..good(name), released: 1 }, 102_000_000),
+  )
+}
+
+test mint_rejects_impossible_threshold() fail {
+  let name = vault_id_for(seed_ref())
+  receipt.mint(
+    vh,
+    seed_ref(),
+    MintReceipt,
+    pid,
+    create_tx(VaultDatum { ..good(name), threshold: 1 }, 102_000_000),
+  )
+}
+
+test vault_id_matches_typescript_offchain() {
+  // Same value offchain/src/vault.ts `vaultIdFor('04'.repeat(32), 3)` returns.
+  vault_id_for(seed_ref()) == #"1898d2ff2487e4fc73336d0c607fd407ec569770208aa8d1b243c86484ac0bc4"
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+tools/
+.env
+*.log
+.DS_Store
+contracts/cardano/build/
+coverage/

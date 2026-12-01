@@ -1,0 +1,27 @@
+{
+  "name": "@kawacha/core",
+  "version": "1.0.0",
+  "description": "Kawacha protocol logic shared by app, off-chain code and services: vesting math, intents, RANDAO beacon, fair draw, oracle aggregation",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p .",
+    "vectors": "tsx scripts/gen-aiken-vectors.ts"
+  },
+  "dependencies": {
+    "@kawacha/pq": "1.0.0",
+    "@noble/hashes": "^2.4.0",
+    "@noble/curves": "^2.4.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "tsx": "^4.23.15"
+  }
+}

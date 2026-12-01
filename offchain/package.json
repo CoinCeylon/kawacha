@@ -1,0 +1,27 @@
+{
+  "name": "@kawacha/offchain",
+  "version": "1.0.0",
+  "description": "Kawacha Cardano transaction builders (Mesh SDK) + CLI for Preprod",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "cli": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@kawacha/core": "1.0.0",
+    "@kawacha/pq": "1.0.0",
+    "@meshsdk/core": "1.9.1",
+    "@noble/hashes": "^2.4.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

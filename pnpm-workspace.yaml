@@ -1,0 +1,15 @@
+# pnpm workspace (npm uses "workspaces" in package.json; both work).
+packages:
+  - packages/pq
+  - packages/core
+  - contracts/midnight
+  - offchain
+  - services/attester
+  - app
+# Internal packages are referenced by version ("1.0.0") so npm also works;
+# this makes pnpm link them from the workspace instead of the registry.
+linkWorkspacePackages: true
+# Mesh SDK pulls in packages with optional native/install scripts we don't need.
+strictPeerDependencies: false
+onlyBuiltDependencies:
+  - esbuild

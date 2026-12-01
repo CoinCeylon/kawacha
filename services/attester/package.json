@@ -1,0 +1,21 @@
+{
+  "name": "@kawacha/attester",
+  "version": "1.0.0",
+  "description": "Kawacha attester: relays Midnight eligibility proofs to Cardano as k-of-n Ed25519 attestations",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kawacha/core": "1.0.0",
+    "@kawacha/midnight": "1.0.0",
+    "@midnight-ntwrk/compact-runtime": "0.21.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
