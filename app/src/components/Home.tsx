@@ -9,6 +9,7 @@ export function Home() {
       <BigButton tone="primary" icon="🎁" title={t.homeSave} sub={t.homeSaveSub} onClick={() => go({ name: 'create' })} />
       <BigButton icon="📦" title={t.homeBoxes} sub={t.homeBoxesSub} onClick={() => go({ name: 'boxes' })} />
       <BigButton icon="🎓" title={t.homeReceive} sub={t.homeReceiveSub} onClick={() => go({ name: 'receive' })} />
+      <BigButton icon="🏫" title={t.homeSchool} sub={t.homeSchoolSub} onClick={() => go({ name: 'school' })} />
       <BigButton icon="🔍" title={t.homeExplore} sub={t.homeExploreSub} onClick={() => go({ name: 'explore' })} />
     </div>
   );

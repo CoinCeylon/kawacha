@@ -22,14 +22,17 @@ function b(hexOrBytes: string | Uint8Array, len: number, name: string): Uint8Arr
   return v;
 }
 
-/** Guardian cancels: unvested funds go to `destKeyHash` (28-byte payment key hash). */
+/** Guardian council cancels: unvested funds go to `destKeyHash` (28-byte payment key hash). */
 export function cancelIntent(vaultId: string | Uint8Array, destKeyHash: string | Uint8Array): Uint8Array {
   return concatBytes(MAGIC, b(vaultId, 32, 'vaultId'), new Uint8Array([TAG_CANCEL]), b(destKeyHash, 28, 'destKeyHash'));
 }
 
-/** Guardian rotates to a fresh quantum-safe key tree (next generation). */
-export function rotateIntent(
+export const TAG_REPLACE = 0x03;
+
+function keyChange(
+  tag: number,
   vaultId: string | Uint8Array,
+  index: number,
   newRoot: string | Uint8Array,
   newSeed: string | Uint8Array,
   newHeight: number,
@@ -37,11 +40,34 @@ export function rotateIntent(
   return concatBytes(
     MAGIC,
     b(vaultId, 32, 'vaultId'),
-    new Uint8Array([TAG_ROTATE]),
+    new Uint8Array([tag]),
+    uintBE(index, 1),
     b(newRoot, 32, 'newRoot'),
     b(newSeed, 32, 'newSeed'),
     uintBE(newHeight, 1),
   );
+}
+
+/** Guardian `index` rotates its own quantum-safe key to a fresh generation. */
+export function rotateIntent(
+  vaultId: string | Uint8Array,
+  index: number,
+  newRoot: string | Uint8Array,
+  newSeed: string | Uint8Array,
+  newHeight: number,
+): Uint8Array {
+  return keyChange(TAG_ROTATE, vaultId, index, newRoot, newSeed, newHeight);
+}
+
+/** Social recovery: the council installs a new key for guardian `index`. */
+export function replaceIntent(
+  vaultId: string | Uint8Array,
+  index: number,
+  newRoot: string | Uint8Array,
+  newSeed: string | Uint8Array,
+  newHeight: number,
+): Uint8Array {
+  return keyChange(TAG_REPLACE, vaultId, index, newRoot, newSeed, newHeight);
 }
 
 /** Attesters vouch: "this vault's beneficiary proved eligibility for `period`" (proof lives on Midnight). */

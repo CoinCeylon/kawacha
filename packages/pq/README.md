@@ -8,9 +8,10 @@ Hash-based signatures that a **Cardano validator can verify today**, plus post-q
 | `src/xmss.ts` | XMSS-style Merkle tree of WOTS keys: keygen, sign, verify, auth paths, JSON encoding. |
 | `src/keys.ts` | 12/24-word recovery phrase → unlimited key generations (for rotation). |
 | `src/credentials.ts` | ML-DSA-87 (Dilithium 5, FIPS 204) signed student credentials. |
+| `src/kem.ts` | ML-KEM-1024 (FIPS 203) + HKDF-SHA256 + AES-256-GCM **sealed letters**; student key from the 12 words. |
 
 ```bash
-npm test -w packages/pq        # 15 tests
+npm test -w packages/pq        # 19 tests
 ```
 
 ```ts

@@ -6,7 +6,7 @@ import { fmt } from '../lib/i18n';
 import { money, date } from '../lib/format';
 import { Card, Money } from './ui';
 
-const STEPS = 6;
+const STEPS = 7;
 
 export function Create() {
   const { t, lang, ledger, setLedger, price, go } = useApp();
@@ -20,6 +20,11 @@ export function Create() {
   const [phrase] = useState(() => newRecoveryPhrase());
   const [wrote, setWrote] = useState(false);
   const [noGuardian, setNoGuardian] = useState(false);
+  const [ownerName, setOwnerName] = useState('');
+  const [helpers, setHelpers] = useState<{ name: string; phrase: string }[]>([]);
+  const [agree, setAgree] = useState(2);
+  const councilSize = noGuardian ? 0 : 1 + helpers.length;
+  const needed = Math.max(1, Math.min(agree, councilSize));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,6 +51,7 @@ export function Create() {
     if (step === 3) return monthlyL > 0n && monthlyL <= totalL;
     if (step === 4) return !!start;
     if (step === 5) return wrote || noGuardian;
+    if (step === 6) return noGuardian || (ownerName.trim().length > 0 && helpers.every((h) => h.name.trim().length > 0));
     return true;
   };
 
@@ -65,7 +71,10 @@ export function Create() {
           periodMs: MONTH_MS,
           mode: 0,
           studyGate: study,
-          phrase: noGuardian ? null : phrase,
+          ownerName: ownerName.trim() || 'Me',
+          ownerPhrase: noGuardian ? null : phrase,
+          helpers: noGuardian ? [] : helpers.map((h) => ({ name: h.name.trim(), phrase: h.phrase })),
+          guardianThreshold: needed,
         });
         setLedger(r.ledger);
         save(r.ledger);
@@ -158,12 +167,60 @@ export function Create() {
 
       {step === 6 && (
         <>
+          {noGuardian ? (
+            <p className="review">🔒 {t.reviewNoGuardian}</p>
+          ) : (
+            <>
+              <label className="field">
+                <span>{t.ownerName}</span>
+                <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Seelawathi" />
+              </label>
+              <h2 className="mt">{t.qHelpers}</h2>
+              <p className="hint">{t.qHelpersSub}</p>
+              {helpers.map((h, i) => (
+                <div key={i} className="helper-box">
+                  <label className="field">
+                    <span>{t.helperName}</span>
+                    <input value={h.name} onChange={(e) => setHelpers(helpers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder={i === 0 ? 'Kamal' : 'Principal'} />
+                  </label>
+                  <p className="hint">{fmt(t.helperWords, { name: h.name || '…' })}</p>
+                  <p className="mini-words">{h.phrase}</p>
+                  <button className="link" onClick={() => setHelpers(helpers.filter((_, j) => j !== i))}>{t.removeHelper}</button>
+                </div>
+              ))}
+              {helpers.length < 2 && (
+                <button className="secondary" onClick={() => setHelpers([...helpers, { name: '', phrase: newRecoveryPhrase() }])}>{t.addHelper}</button>
+              )}
+              {councilSize > 1 && (
+                <>
+                  <h2 className="mt">{t.qAgree}</h2>
+                  <div className="choice-row">
+                    {Array.from({ length: councilSize }, (_, i) => i + 1).map((n) => (
+                      <button key={n} className={n === needed ? 'choice on' : 'choice'} onClick={() => setAgree(n)}>{fmt(t.agreeN, { n, total: councilSize })}</button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {step === 7 && (
+        <>
           <h2>{t.review}</h2>
           <p className="review">
             {fmt(t.reviewLine, { total: m(totalL).main, name: name || '—', monthly: m(monthlyL).main, start: date(new Date(`${start}T00:00:00`).getTime(), lang) })}
           </p>
           {study && <p className="review">✔ {t.reviewStudy}</p>}
-          <p className="review">{noGuardian ? `🔒 ${t.reviewNoGuardian}` : `🛡️ ${t.reviewGuardian}`}</p>
+          <p className="review">
+            {noGuardian
+              ? `🔒 ${t.reviewNoGuardian}`
+              : councilSize > 1
+                ? `🛡️ ${fmt(t.reviewCouncil, { n: needed, total: councilSize, names: [ownerName || '…', ...helpers.map((h) => h.name)].join(', ') })}`
+                : `🛡️ ${t.reviewGuardian}`}
+          </p>
+          <p className="review">{t.reviewGrow}</p>
           <div className="summary-money"><Money {...m(totalL)} large /></div>
           {busy && <p className="busy">⏳ {t.making}</p>}
           {error && <p className="error">{error}</p>}

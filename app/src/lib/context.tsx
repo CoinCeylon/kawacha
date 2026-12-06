@@ -12,7 +12,7 @@ export interface AppCtx {
   go: (screen: Screen) => void;
 }
 
-export type Screen = { name: 'home' } | { name: 'create' } | { name: 'boxes' } | { name: 'receive' } | { name: 'explore' };
+export type Screen = { name: 'home' } | { name: 'create' } | { name: 'boxes' } | { name: 'receive' } | { name: 'explore' } | { name: 'school' };
 
 export const Ctx = createContext<AppCtx | null>(null);
 

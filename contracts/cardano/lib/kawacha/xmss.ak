@@ -30,12 +30,11 @@ pub fn root_from_path(
   when path is {
     [] -> leaf_value
     [sibling, ..rest] -> {
-      let parent =
-        if index % 2 == 0 {
-          node_hash(leaf_value, sibling)
-        } else {
-          node_hash(sibling, leaf_value)
-        }
+      let parent = if index % 2 == 0 {
+        node_hash(leaf_value, sibling)
+      } else {
+        node_hash(sibling, leaf_value)
+      }
       root_from_path(parent, index / 2, rest)
     }
   }

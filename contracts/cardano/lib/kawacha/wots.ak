@@ -27,32 +27,43 @@ fn u32(n: Int) -> ByteArray {
 
 /// Continue chain `chain_idx` from position `step` through position `last`.
 /// `prefix` = 0x00 || seed || u32(leaf), computed once per signature.
-fn walk(prefix: ByteArray, chain_idx: Int, x: ByteArray, step: Int, last: Int) -> ByteArray {
+fn walk(
+  prefix: ByteArray,
+  chain_idx: Int,
+  x: ByteArray,
+  step: Int,
+  last: Int,
+) -> ByteArray {
   if step > last {
     x
   } else {
-    let next =
-      blake2b_256(
-        bytearray.concat(
-          prefix,
-          builtin.cons_bytearray(chain_idx, builtin.cons_bytearray(step, x)),
-        ),
-      )
+    let next = blake2b_256(
+      bytearray.concat(
+        prefix,
+        builtin.cons_bytearray(chain_idx, builtin.cons_bytearray(step, x)),
+      ),
+    )
     walk(prefix, chain_idx, next, step + 1, last)
   }
 }
 
 /// 64 base-16 digits of the digest (high nibble first) + 3 checksum digits.
 pub fn digits(digest: ByteArray) -> List<Int> {
-  let message =
-    bytearray.foldr(digest, [], fn(byte, acc) { [byte / 16, byte % 16, ..acc] })
+  let message = bytearray.foldr(
+    digest,
+    [],
+    fn(byte, acc) { [byte / 16, byte % 16, ..acc] },
+  )
   let csum = list.foldl(message, 0, fn(d, acc) { acc + max_digit - d })
   list.concat(message, [csum / 256 % 16, csum / 16 % 16, csum % 16])
 }
 
 pub fn message_digest(seed: ByteArray, leaf: Int, msg: ByteArray) -> ByteArray {
   blake2b_256(
-    bytearray.concat(#"03", bytearray.concat(seed, bytearray.concat(u32(leaf), msg))),
+    bytearray.concat(
+      #"03",
+      bytearray.concat(seed, bytearray.concat(u32(leaf), msg)),
+    ),
   )
 }
 
@@ -70,7 +81,10 @@ pub fn recover_leaf(
   let ds = digits(message_digest(seed, leaf, msg))
   let ends = do_ends(prefix, 0, sig, ds, #"")
   blake2b_256(
-    bytearray.concat(#"01", bytearray.concat(seed, bytearray.concat(u32(leaf), ends))),
+    bytearray.concat(
+      #"01",
+      bytearray.concat(seed, bytearray.concat(u32(leaf), ends)),
+    ),
   )
 }
 
@@ -95,6 +109,8 @@ fn do_ends(
 }
 
 test digits_of_zero_digest_have_max_checksum() {
-  let ds = digits(#"0000000000000000000000000000000000000000000000000000000000000000")
+  let ds = digits(
+    #"0000000000000000000000000000000000000000000000000000000000000000",
+  )
   list.length(ds) == 67 && list.drop(ds, 64) == [3, 12, 0]
 }

@@ -11,7 +11,9 @@
   "dependencies": {
     "@kawacha/core": "1.0.0",
     "@kawacha/midnight": "1.0.0",
-    "@midnight-ntwrk/compact-runtime": "0.21.0"
+    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@kawacha/offchain": "1.0.0",
+    "@meshsdk/core": "1.9.1"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

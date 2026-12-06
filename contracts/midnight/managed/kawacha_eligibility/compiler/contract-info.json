@@ -81,13 +81,6 @@
       "proof": true,
       "arguments": [
         {
-          "name": "vaultId",
-          "type": {
-            "type-name": "Bytes",
-            "length": 32
-          }
-        },
-        {
           "name": "period",
           "type": {
             "type-name": "Uint",
@@ -218,12 +211,12 @@
       }
     },
     {
-      "name": "eligibilityRecord",
+      "name": "monthlyPseudonym",
       "pure": true,
       "proof": false,
       "arguments": [
         {
-          "name": "vaultId",
+          "name": "sk",
           "type": {
             "type-name": "Bytes",
             "length": 32
@@ -241,6 +234,38 @@
           "type": {
             "type-name": "Uint",
             "maxval": 18446744073709551615
+          }
+        }
+      ],
+      "result-type": {
+        "type-name": "Bytes",
+        "length": 32
+      }
+    },
+    {
+      "name": "eligibilityRecord",
+      "pure": true,
+      "proof": false,
+      "arguments": [
+        {
+          "name": "tag",
+          "type": {
+            "type-name": "Bytes",
+            "length": 32
+          }
+        },
+        {
+          "name": "period",
+          "type": {
+            "type-name": "Uint",
+            "maxval": 18446744073709551615
+          }
+        },
+        {
+          "name": "nym",
+          "type": {
+            "type-name": "Bytes",
+            "length": 32
           }
         }
       ],
@@ -356,6 +381,15 @@
             }
           }
         ]
+      }
+    },
+    {
+      "name": "targetVault",
+      "arguments": [
+      ],
+      "result type": {
+        "type-name": "Bytes",
+        "length": 32
       }
     }
   ],

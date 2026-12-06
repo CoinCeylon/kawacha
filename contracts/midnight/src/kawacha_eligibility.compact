@@ -1,22 +1,26 @@
-// Kawacha eligibility — prove you qualify without revealing who you are.
+// Kawacha eligibility v2 — prove you qualify without revealing who you are,
+// with a NEW unlinkable pseudonym every month.
 //
-// An institution (university / scholarship board) issues each student a
-// credential off-chain (signed with ML-DSA-87, see packages/pq) and inserts a
-// COMMITMENT to it into this contract's Merkle tree. Each month the student
-// proves, in zero knowledge, from their own device:
+// An institution issues each student a credential off-chain (ML-DSA-87
+// signed, delivered in an ML-KEM-1024 sealed letter — see packages/pq) and
+// inserts a COMMITMENT to it into this contract's Merkle tree. Each month the
+// student proves in zero knowledge, from their own device:
 //
 //   "I hold a credential in the issuer's tree, for the CURRENT term, with an
 //    income band at or below the programme limit, and I am the beneficiary
-//    bound to vault V."
+//    bound to some vault."
 //
-// The chain learns only: vault V is eligible for period P. Not the student's
-// name, institution, income, or which credential they hold. Attesters read
-// that public record and relay it to Cardano (validators/vault.ak).
+// ROTATING PSEUDONYMS (the Public-ID rotation idea from our team's L1):
+//   * the vault id is a PRIVATE witness — it never appears in the transaction;
+//   * the public record is  H(tag, period, nym_p)  where
+//       nym_p = H(holder_secret_key, tag, period)   (fresh every month);
+//   * outsiders cannot recompute a record from public data, cannot tell
+//     which vault proved, and cannot link one month's proof to the next;
+//   * the student hands nym_p privately to the attesters, who read the
+//     vault's tag from Cardano and check H(tag, period, nym_p) is in the set.
 //
 // Every time an administrator opens a student's private file, `logAccess`
 // writes a permanent public record — transparency replaces trust.
-// (This is the privacy-access-log idea from our team's L1 design, now with
-// real zero-knowledge proofs behind it.)
 
 pragma language_version >= 0.28.0;
 
@@ -50,6 +54,7 @@ export ledger accessCount: Counter;
 witness secretKey(): Bytes<32>;
 witness credentialData(): Credential;
 witness credentialPath(leaf: Bytes<32>): MerkleTreePath<16, Bytes<32>>;
+witness targetVault(): Bytes<32>;
 
 constructor(term: Uint<32>, maxBand: Uint<8>) {
   issuer = disclose(issuerKey(secretKey()));
@@ -84,8 +89,11 @@ export circuit logAccess(subject: Bytes<32>, purpose: Uint<8>): [] {
 }
 
 // ---- student action: the zero-knowledge eligibility proof -----------------
-export circuit proveEligibility(vaultId: Bytes<32>, period: Uint<64>): [] {
-  const holder = holderKey(secretKey());
+// Only `period` is a public argument. The vault, the holder and the monthly
+// pseudonym stay private; only the record hash is disclosed.
+export circuit proveEligibility(period: Uint<64>): [] {
+  const sk = secretKey();
+  const holder = holderKey(sk);
   const c = credentialData();
   const leaf = credentialLeaf(holder, c);
   const path = credentialPath(leaf);
@@ -97,8 +105,9 @@ export circuit proveEligibility(vaultId: Bytes<32>, period: Uint<64>): [] {
   assert(c.term == currentTerm, "credential is not for the current term");
   assert(c.incomeBand <= maxIncomeBand, "income band above the programme limit");
 
-  const record = eligibilityRecord(vaultId, beneficiaryTag(holder, vaultId), period);
-  eligibility.insert(disclose(record));
+  const tag = beneficiaryTag(holder, targetVault());
+  const nym = monthlyPseudonym(sk, tag, period);
+  eligibility.insert(disclose(eligibilityRecord(tag, period, nym)));
   proofsAccepted.increment(1);
 }
 
@@ -127,11 +136,22 @@ export pure circuit beneficiaryTag(holder: Bytes<32>, vaultId: Bytes<32>): Bytes
   return persistentHash<Vector<3, Bytes<32>>>([pad(32, "kawacha:tag:v1"), holder, vaultId]);
 }
 
-export pure circuit eligibilityRecord(vaultId: Bytes<32>, tag: Bytes<32>, period: Uint<64>): Bytes<32> {
+// A fresh, unlinkable pseudonym per month. Needs the SECRET key (not just the
+// public holder key), so nobody else can compute it.
+export pure circuit monthlyPseudonym(sk: Bytes<32>, tag: Bytes<32>, period: Uint<64>): Bytes<32> {
   return persistentHash<Vector<4, Bytes<32>>>([
-    pad(32, "kawacha:elig:v1"),
-    vaultId,
+    pad(32, "kawacha:nym:v2"),
+    sk,
     tag,
     period as Field as Bytes<32>
+  ]);
+}
+
+export pure circuit eligibilityRecord(tag: Bytes<32>, period: Uint<64>, nym: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "kawacha:elig:v2"),
+    tag,
+    period as Field as Bytes<32>,
+    nym
   ]);
 }

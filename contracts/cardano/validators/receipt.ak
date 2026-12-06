@@ -10,14 +10,17 @@
 //// Receipt asset name (= vault id) = blake2b_256(seed.tx_id || u16(seed.index))
 
 use aiken/collection/dict
-use aiken/interval
 use aiken/collection/list
 use aiken/crypto.{ScriptHash, blake2b_256}
+use aiken/interval
 use aiken/primitive/bytearray
 use cardano/address.{Script}
 use cardano/assets.{PolicyId}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction}
-use kawacha/types.{BurnReceipt, MintReceipt, ReceiptAction, VaultDatum}
+use kawacha/council
+use kawacha/types.{
+  BurnReceipt, Guardian, MintReceipt, ReceiptAction, VaultDatum,
+}
 
 pub fn vault_id_for(seed: OutputReference) -> ByteArray {
   blake2b_256(
@@ -63,7 +66,13 @@ validator receipt(vault_hash: ScriptHash, seed: OutputReference) {
   }
 }
 
-fn well_formed(d: VaultDatum, policy_id: PolicyId, name: ByteArray, lovelace: Int) -> Bool {
+fn well_formed(
+  d: VaultDatum,
+  policy_id: PolicyId,
+  name: ByteArray,
+  lovelace: Int,
+) -> Bool {
+  let n = list.length(d.guardians)
   and {
     d.receipt_policy == policy_id,
     d.vault_id == name,
@@ -73,13 +82,29 @@ fn well_formed(d: VaultDatum, policy_id: PolicyId, name: ByteArray, lovelace: In
     d.tranche > 0,
     d.period_ms > 0,
     d.mode == 0 || d.mode == 1,
-    d.pq_next_leaf == 0,
-    d.pq_height >= 0,
-    d.pq_height <= 16,
-    d.pq_height == 0 || and {
-        bytearray.length(d.pq_root) == 32,
-        bytearray.length(d.pq_seed) == 32,
+    // guardian council: either none (irrevocable) or a sane m-of-n
+    n <= council.max_guardians,
+    if n == 0 {
+      d.guardian_threshold == 0
+    } else {
+      and {
+        d.guardian_threshold >= 1,
+        d.guardian_threshold <= n,
+        d.guardian_threshold <= council.max_threshold,
+      }
+    },
+    list.all(
+      d.guardians,
+      fn(g) {
+        and {
+          g.next_leaf == 0,
+          g.height >= 1,
+          g.height <= 16,
+          bytearray.length(g.root) == 32,
+          bytearray.length(g.seed) == 32,
+        }
       },
+    ),
     d.threshold >= 0,
     d.threshold <= list.length(d.attesters),
     list.all(d.attesters, fn(k) { bytearray.length(k) == 32 }),
@@ -109,10 +134,15 @@ fn good(name: ByteArray) -> VaultDatum {
     start_ms: 0,
     period_ms: 2_592_000_000,
     mode: 0,
-    pq_root: #"0000000000000000000000000000000000000000000000000000000000000000",
-    pq_seed: #"0000000000000000000000000000000000000000000000000000000000000000",
-    pq_height: 8,
-    pq_next_leaf: 0,
+    guardians: [
+      Guardian {
+        root: #"0000000000000000000000000000000000000000000000000000000000000000",
+        seed: #"0000000000000000000000000000000000000000000000000000000000000000",
+        height: 8,
+        next_leaf: 0,
+      },
+    ],
+    guardian_threshold: 1,
     attesters: [],
     threshold: 0,
     beneficiary_tag: #"",
@@ -127,7 +157,9 @@ fn create_tx(d: VaultDatum, lovelace: Int) -> Transaction {
       transaction.Input {
         output_reference: seed_ref(),
         output: transaction.Output {
-          address: address.from_verification_key(#"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"),
+          address: address.from_verification_key(
+            #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          ),
           value: assets.from_lovelace(200_000_000),
           datum: transaction.NoDatum,
           reference_script: None,
@@ -149,12 +181,24 @@ fn create_tx(d: VaultDatum, lovelace: Int) -> Transaction {
 
 test mint_receipt_for_well_formed_vault() {
   let name = vault_id_for(seed_ref())
-  receipt.mint(vh, seed_ref(), MintReceipt, pid, create_tx(good(name), 102_000_000))
+  receipt.mint(
+    vh,
+    seed_ref(),
+    MintReceipt,
+    pid,
+    create_tx(good(name), 102_000_000),
+  )
 }
 
 test mint_rejects_underfunded_vault() fail {
   let name = vault_id_for(seed_ref())
-  receipt.mint(vh, seed_ref(), MintReceipt, pid, create_tx(good(name), 50_000_000))
+  receipt.mint(
+    vh,
+    seed_ref(),
+    MintReceipt,
+    pid,
+    create_tx(good(name), 50_000_000),
+  )
 }
 
 test mint_rejects_prereleased_vault() fail {
@@ -182,4 +226,29 @@ test mint_rejects_impossible_threshold() fail {
 test vault_id_matches_typescript_offchain() {
   // Same value offchain/src/vault.ts `vaultIdFor('04'.repeat(32), 3)` returns.
   vault_id_for(seed_ref()) == #"1898d2ff2487e4fc73336d0c607fd407ec569770208aa8d1b243c86484ac0bc4"
+}
+
+test mint_rejects_threshold_above_council() fail {
+  let name = vault_id_for(seed_ref())
+  receipt.mint(
+    vh,
+    seed_ref(),
+    MintReceipt,
+    pid,
+    create_tx(VaultDatum { ..good(name), guardian_threshold: 2 }, 102_000_000),
+  )
+}
+
+test mint_accepts_irrevocable_vault() {
+  let name = vault_id_for(seed_ref())
+  receipt.mint(
+    vh,
+    seed_ref(),
+    MintReceipt,
+    pid,
+    create_tx(
+      VaultDatum { ..good(name), guardians: [], guardian_threshold: 0 },
+      102_000_000,
+    ),
+  )
 }

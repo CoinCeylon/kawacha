@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   vestedAt, claimable, periodIndex, nextReleaseMs, fullyVestedMs, MONTH_MS, type Schedule,
-  cancelIntent, rotateIntent, eligibilityMessage, toHex, fromHex, H, utf8ToBytes,
+  cancelIntent, rotateIntent, replaceIntent, eligibilityMessage, toHex, fromHex, H, utf8ToBytes,
   commitment, masterSeed, selectionSeed, orderingSeed, rankApplicants,
   aggregate, clampMove, updatePrice, isqrt, median,
   parseAda, formatAda, lovelaceToLkr, lkrToLovelace, friendlyStatus,
@@ -50,7 +50,8 @@ describe('intents are byte-exact', () => {
     expect(m[36]).toBe(1);
   });
   it('rotate and eligibility lengths', () => {
-    expect(rotateIntent(vid, '22'.repeat(32), '33'.repeat(32), 8).length).toBe(4 + 32 + 1 + 65);
+    expect(rotateIntent(vid, 1, '22'.repeat(32), '33'.repeat(32), 8).length).toBe(4 + 32 + 1 + 1 + 65);
+    expect(replaceIntent(vid, 0, '22'.repeat(32), '33'.repeat(32), 8)[36]).toBe(3);
     expect(toHex(eligibilityMessage(vid, 258n).slice(-8))).toBe('0000000000000102');
   });
   it('rejects wrong lengths', () => expect(() => cancelIntent(vid, '11')).toThrow());
@@ -138,4 +139,23 @@ describe('cross-check with Aiken draw.ak', () => {
     const id = utf8ToBytes('scholarship-2026');
     expect(toHex(masterSeed([s0, s1], id))).toBe(toHex(H(new Uint8Array([...fromHex('33'.repeat(32)), ...id]))));
   });
+});
+
+import { stakingRewards, dripEntitled, dripAmount, monthsOfRunway, YEAR_MS, EPOCH_MS } from '../src/index.js';
+
+describe('auto-stake growth', () => {
+  it('about 2.5% a year, paid per whole 5-day epoch', () => {
+    expect(stakingRewards(1_000_000_000n, YEAR_MS)).toBe(25_000_000n); // 365 days = exactly 73 epochs
+    expect(stakingRewards(1_000_000_000n, EPOCH_MS - 1n)).toBe(0n);
+  });
+});
+
+describe('donor drip (mirrors fund.ak tests)', () => {
+  const ADA = 1_000_000n;
+  const a = { vaultId: 'a1', paid: 0n, joinedMs: 0n };
+  const b = { vaultId: 'b2', paid: 0n, joinedMs: 2500n };
+  it('three periods owed at t = 2500 for a member since 0', () => expect(dripAmount(100n * ADA, 10n * ADA, 1000n, a, 2500n)).toBe(30n * ADA));
+  it('late joiner gets no back pay', () => expect(dripEntitled(10n * ADA, 1000n, b, 2600n)).toBe(10n * ADA));
+  it('pays what is left when the pool runs low', () => expect(dripAmount(9n * ADA, 10n * ADA, 1000n, a, 2500n)).toBe(7n * ADA));
+  it('runway', () => expect(monthsOfRunway(1000n * ADA, 10n * ADA, 4)).toBe(25n));
 });

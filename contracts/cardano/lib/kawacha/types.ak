@@ -1,8 +1,23 @@
-//// Shared on-chain types for the Kawacha vault and receipt policy.
+//// Shared on-chain types for the Kawacha vault, receipt, staking and fund validators.
 
 use aiken/crypto.{Signature, VerificationKey, VerificationKeyHash}
 use cardano/assets.{PolicyId}
 use kawacha/xmss.{PqSignature}
+
+/// One member of the guardian council: a quantum-safe XMSS key whose
+/// one-time-key counter lives ON-CHAIN (so a leaf can never be reused).
+pub type Guardian {
+  root: ByteArray,
+  seed: ByteArray,
+  height: Int,
+  next_leaf: Int,
+}
+
+/// A guardian's signature inside a council action.
+pub type GuardianSig {
+  index: Int,
+  sig: PqSignature,
+}
 
 /// One vault = one UTxO at the vault script, plus one receipt NFT held by
 /// the beneficiary. Holding the NFT is the right to claim — and it can be
@@ -20,18 +35,16 @@ pub type VaultDatum {
   period_ms: Int,
   /// 0 = stepped monthly tranches, 1 = continuous stream
   mode: Int,
-  // --- guardian: quantum-safe XMSS key, state held on-chain ---------------
-  /// pq_height = 0 makes the vault IRREVOCABLE (no guardian at all).
-  pq_root: ByteArray,
-  pq_seed: ByteArray,
-  pq_height: Int,
-  pq_next_leaf: Int,
+  // --- guardian council: m-of-n quantum-safe keys (social recovery) -------
+  /// [] (or threshold 0) makes the vault IRREVOCABLE.
+  guardians: List<Guardian>,
+  guardian_threshold: Int,
   // --- privacy gate: Midnight eligibility, carried by k-of-n attesters ----
   attesters: List<VerificationKey>,
   /// 0 = no eligibility gate
   threshold: Int,
-  /// Opaque Midnight binding tag (computed off-chain with compact-runtime);
-  /// attesters only vouch for proofs made against THIS tag.
+  /// Midnight binding tag H(holder, vault_id); attesters only vouch for
+  /// rotating monthly pseudonyms proven against THIS tag.
   beneficiary_tag: ByteArray,
 }
 
@@ -43,20 +56,55 @@ pub type Attestation {
 pub type VaultAction {
   /// Beneficiary (receipt holder) withdraws everything vested so far.
   Claim { attestations: List<Attestation> }
-  /// Anyone adds funds; the schedule extends at the same tranche size.
+  /// Anyone adds funds (donors, the drip pool, compounded staking rewards);
+  /// the schedule extends at the same tranche size.
   TopUp
-  /// Guardian reclaims UNVESTED funds to `dest` (quantum-safe signature).
-  GuardianCancel { dest: VerificationKeyHash, sig: PqSignature }
-  /// Guardian moves control to a fresh XMSS tree (key rotation / exhaustion).
+  /// Council (>= threshold guardians) reclaims UNVESTED funds to `dest`.
+  GuardianCancel { dest: VerificationKeyHash, sigs: List<GuardianSig> }
+  /// One guardian moves to a fresh key generation (key exhaustion / hygiene).
   GuardianRotate {
+    index: Int,
     new_root: ByteArray,
     new_seed: ByteArray,
     new_height: Int,
     sig: PqSignature,
+  }
+  /// Social recovery: >= threshold guardians replace a guardian whose
+  /// recovery words were lost.
+  GuardianReplace {
+    index: Int,
+    new_root: ByteArray,
+    new_seed: ByteArray,
+    new_height: Int,
+    sigs: List<GuardianSig>,
   }
 }
 
 pub type ReceiptAction {
   MintReceipt
   BurnReceipt
+}
+
+/// Donor drip pool: donations flow to enrolled vaults at a fixed rate per
+/// period — never all at once, and never back-paid to late joiners.
+pub type Member {
+  vault_id: ByteArray,
+  paid: Int,
+  joined_ms: Int,
+}
+
+pub type FundDatum {
+  manager: VerificationKeyHash,
+  vault_hash: ByteArray,
+  per_period: Int,
+  period_ms: Int,
+  members: List<Member>,
+}
+
+pub type FundAction {
+  Donate
+  Enroll { vault_id: ByteArray }
+  Remove { index: Int }
+  Drip { index: Int }
+  Close
 }

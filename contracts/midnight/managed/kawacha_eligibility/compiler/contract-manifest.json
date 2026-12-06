@@ -8,26 +8,26 @@
     "type": "directory",
     "contract-info.json": {
       "type": "file",
-      "size": 9688,
-      "hash": "7621bd0feef04fd195eaa564d1dcbcf7bb55c1cc51d0e37024584131011e4f19"
+      "size": 10327,
+      "hash": "6f20abcacb3163d9d9ad338a0e551a1d2bc5214074086fc9bdd8a3837e00e2b3"
     }
   },
   "contract": {
     "type": "directory",
     "index.d.ts": {
       "type": "file",
-      "size": 6282,
-      "hash": "fd9d69c42acfa61520e0a97fab6195a3ce068fb5a1dca6bb1611caa7bd2b86dc"
+      "size": 6558,
+      "hash": "25d5a89feaf663750f353cc0add627c83278367a8f555a2d1ae0cd68ed84e14b"
     },
     "index.js": {
       "type": "file",
-      "size": 109417,
-      "hash": "07bf990aa0dab4690739c90737aa8b825c11ec8bbf81b6a2cd70208769a8e95a"
+      "size": 112434,
+      "hash": "3585439e1ec4f21f243d52769deb9c33bd2d8f8a09b445a13a3b231a718708d4"
     },
     "index.js.map": {
       "type": "file",
-      "size": 4363,
-      "hash": "60b5c7f3a7643c04bcd6e16354e309a76759421b491a66606a1ea6fe729b3812"
+      "size": 4659,
+      "hash": "4d1fbd1fa3bada4718b88ffb5754a90ba6f77e5a0f63729ff7bec0a05d63cea4"
     }
   },
   "zkir": {
@@ -44,8 +44,8 @@
     },
     "proveEligibility.zkir": {
       "type": "file",
-      "size": 16645,
-      "hash": "a751c9327040376ca0cab880713ad50db53fc254210edaa3f16c54dbb028c422"
+      "size": 17242,
+      "hash": "bd8d4d34f4afbbe030a9ccd700e1054ec9bcd7c87f77a1db86632b97a9adb570"
     },
     "setTerm.zkir": {
       "type": "file",

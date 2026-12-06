@@ -6,77 +6,75 @@ use kawacha/intent
 use kawacha/vectors as v
 use kawacha/xmss.{PqSignature}
 
-test pq_cancel_signature_verifies_h4() {
+test pq_guardian0_cancel_verifies() {
   xmss.verify(
-    v.guardian_root_h4,
-    v.guardian_seed,
+    v.g0_root,
+    v.g0_seed,
     4,
     0,
     intent.cancel_intent(v.vault_id, v.cancel_dest),
-    PqSignature { leaf: 0, wots: v.cancel_sig_wots, auth_path: v.cancel_sig_path },
+    PqSignature { leaf: 0, wots: v.cancel_g0_wots, auth_path: v.cancel_g0_path },
   )
 }
 
-test pq_rotate_signature_verifies_h4() {
+test pq_guardian1_rotate_verifies() {
   xmss.verify(
-    v.guardian_root_h4,
-    v.guardian_seed,
+    v.g1_root,
+    v.g1_seed,
     4,
-    1,
-    intent.rotate_intent(v.vault_id, v.rotate_new_root, v.rotate_new_seed, 8),
-    PqSignature { leaf: 1, wots: v.rotate_sig_wots, auth_path: v.rotate_sig_path },
+    0,
+    intent.rotate_intent(v.vault_id, 1, v.new_root, v.new_seed, 8),
+    PqSignature { leaf: 0, wots: v.rotate_g1_wots, auth_path: v.rotate_g1_path },
   )
 }
 
 test pq_production_height_8_verifies() {
   xmss.verify(
-    v.guardian_root_h8,
-    v.guardian_seed,
+    v.big_root,
+    v.big_seed,
     8,
-    v.cancel_h8_leaf,
+    v.big_leaf,
     intent.cancel_intent(v.vault_id, v.cancel_dest),
     PqSignature {
-      leaf: v.cancel_h8_leaf,
-      wots: v.cancel_h8_wots,
-      auth_path: v.cancel_h8_path,
+      leaf: v.big_leaf,
+      wots: v.big_cancel_wots,
+      auth_path: v.big_cancel_path,
     },
   )
 }
 
 test pq_rejects_redirected_funds() {
-  // Same signature, attacker swaps the destination: must fail.
   !xmss.verify(
-    v.guardian_root_h4,
-    v.guardian_seed,
+    v.g0_root,
+    v.g0_seed,
     4,
     0,
     intent.cancel_intent(
       v.vault_id,
       #"22222222222222222222222222222222222222222222222222222222",
     ),
-    PqSignature { leaf: 0, wots: v.cancel_sig_wots, auth_path: v.cancel_sig_path },
+    PqSignature { leaf: 0, wots: v.cancel_g0_wots, auth_path: v.cancel_g0_path },
   )
 }
 
 test pq_rejects_leaf_reuse() {
-  // Valid signature for leaf 0, but the ledger says next_leaf = 1.
   !xmss.verify(
-    v.guardian_root_h4,
-    v.guardian_seed,
+    v.g0_root,
+    v.g0_seed,
     4,
     1,
     intent.cancel_intent(v.vault_id, v.cancel_dest),
-    PqSignature { leaf: 0, wots: v.cancel_sig_wots, auth_path: v.cancel_sig_path },
+    PqSignature { leaf: 0, wots: v.cancel_g0_wots, auth_path: v.cancel_g0_path },
   )
 }
 
-test pq_rejects_wrong_root() {
+test pq_rejects_another_guardians_key() {
   !xmss.verify(
-    v.guardian_root_h8,
-    v.guardian_seed,
+    v.g1_root,
+    v.g1_seed,
     4,
     0,
     intent.cancel_intent(v.vault_id, v.cancel_dest),
-    PqSignature { leaf: 0, wots: v.cancel_sig_wots, auth_path: v.cancel_sig_path },
+    PqSignature { leaf: 0, wots: v.cancel_g0_wots, auth_path: v.cancel_g0_path },
   )
 }

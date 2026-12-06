@@ -50,15 +50,23 @@ validator draw {
     self: Transaction,
   ) {
     expect Some(d) = datum
-    expect Some(own) = list.find(self.inputs, fn(i) { i.output_reference == own_ref })
+    expect Some(own) = list.find(
+      self.inputs,
+      fn(i) { i.output_reference == own_ref },
+    )
     let own_address = own.output.address
     let own_lovelace = assets.lovelace_of(own.output.value)
     expect
       list.count(
         self.inputs,
-        fn(i) { i.output.address.payment_credential == own_address.payment_credential },
+        fn(i) {
+          i.output.address.payment_credential == own_address.payment_credential
+        },
       ) == 1
-    let continuing = list.filter(self.outputs, fn(o) { o.address == own_address })
+    let continuing = list.filter(
+      self.outputs,
+      fn(o) { o.address == own_address },
+    )
     expect d.master == #""
 
     when action is {
@@ -101,19 +109,18 @@ validator draw {
       Finalize -> {
         let revealed = list.filter(d.reveals, fn(r) { r != #"" })
         let triples = list.zip(list.zip(d.members, d.commits), d.reveals)
-        let forfeited =
-          list.foldl(
-            triples,
-            0,
-            fn(t, acc) {
-              let ((_, c), r) = t
-              if c != #"" && r == #"" {
-                acc + d.bond
-              } else {
-                acc
-              }
-            },
-          )
+        let forfeited = list.foldl(
+          triples,
+          0,
+          fn(t, acc) {
+            let ((_, c), r) = t
+            if c != #"" && r == #"" {
+              acc + d.bond
+            } else {
+              acc
+            }
+          },
+        )
         let returned = d.bond * list.length(revealed)
         and {
           lower_bound(self) > d.reveal_deadline,
@@ -145,7 +152,11 @@ validator draw {
 
 pub fn master_seed(reveals: List<ByteArray>, draw_id: ByteArray) -> ByteArray {
   let zero = bytearray.replicate(32, 0)
-  let x = list.foldl(reveals, zero, fn(r, acc) { bytearray.xor_bytes(acc, r, False) })
+  let x = list.foldl(
+    reveals,
+    zero,
+    fn(r, acc) { bytearray.xor_bytes(acc, r, False) },
+  )
   blake2b_256(bytearray.concat(x, draw_id))
 }
 
@@ -154,10 +165,23 @@ pub fn selection_seed(master: ByteArray) -> ByteArray {
 }
 
 fn set_at(xs: List<ByteArray>, index: Int, value: ByteArray) -> List<ByteArray> {
-  list.indexed_map(xs, fn(i, x) { if i == index { value } else { x } })
+  list.indexed_map(
+    xs,
+    fn(i, x) {
+      if i == index {
+        value
+      } else {
+        x
+      }
+    },
+  )
 }
 
-fn continues(continuing: List<Output>, expected: DrawDatum, min_lovelace: Int) -> Bool {
+fn continues(
+  continuing: List<Output>,
+  expected: DrawDatum,
+  min_lovelace: Int,
+) -> Bool {
   when continuing is {
     [out] -> {
       expect InlineDatum(raw) = out.datum
@@ -221,7 +245,9 @@ const s0 = #"1111111111111111111111111111111111111111111111111111111111111111"
 const s1 = #"2222222222222222222222222222222222222222222222222222222222222222"
 
 fn fund() -> Address {
-  address.from_verification_key(#"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f")
+  address.from_verification_key(
+    #"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  )
 }
 
 fn base() -> DrawDatum {
@@ -239,7 +265,9 @@ fn base() -> DrawDatum {
 }
 
 fn here() -> Address {
-  address.from_script(#"edededededededededededededededededededededededededededed")
+  address.from_script(
+    #"edededededededededededededededededededededededededededed",
+  )
 }
 
 fn ref0() -> OutputReference {
@@ -267,10 +295,21 @@ fn to_key(pkh: ByteArray, lovelace: Int) -> Output {
   }
 }
 
-fn tx(d: DrawDatum, lovelace: Int, outs: List<Output>, signers, range) -> Transaction {
+fn tx(
+  d: DrawDatum,
+  lovelace: Int,
+  outs: List<Output>,
+  signers,
+  range,
+) -> Transaction {
   Transaction {
     ..transaction.placeholder,
-    inputs: [transaction.Input { output_reference: ref0(), output: at_draw(d, lovelace) }],
+    inputs: [
+      transaction.Input {
+        output_reference: ref0(),
+        output: at_draw(d, lovelace),
+      },
+    ],
     outputs: outs,
     extra_signatories: signers,
     validity_range: range,
@@ -319,7 +358,13 @@ test reveal_matching_secret() {
     Some(d),
     Reveal { index: 0, secret: s0 },
     ref0(),
-    tx(d, 32 * ada, [at_draw(after, 32 * ada)], [m0], interval.between(1001, 1999)),
+    tx(
+      d,
+      32 * ada,
+      [at_draw(after, 32 * ada)],
+      [m0],
+      interval.between(1001, 1999),
+    ),
   )
 }
 
@@ -330,7 +375,13 @@ test reveal_wrong_secret_fails() fail {
     Some(d),
     Reveal { index: 0, secret: s1 },
     ref0(),
-    tx(d, 32 * ada, [at_draw(after, 32 * ada)], [m0], interval.between(1001, 1999)),
+    tx(
+      d,
+      32 * ada,
+      [at_draw(after, 32 * ada)],
+      [m0],
+      interval.between(1001, 1999),
+    ),
   )
 }
 
@@ -345,7 +396,16 @@ test finalize_slashes_no_show_and_sets_master() {
     tx(
       d,
       32 * ada,
-      [at_draw(after, 2 * ada), to_key(m0, 10 * ada), to_key(m1, 10 * ada), Output { ..to_key(#"", 0), address: fund(), value: assets.from_lovelace(10 * ada) }],
+      [
+        at_draw(after, 2 * ada),
+        to_key(m0, 10 * ada),
+        to_key(m1, 10 * ada),
+        Output {
+          ..to_key(#"", 0),
+          address: fund(),
+          value: assets.from_lovelace(10 * ada),
+        },
+      ],
       [],
       interval.after(2001),
     ),
@@ -379,7 +439,16 @@ test finalize_cannot_fake_master_fails() fail {
     tx(
       d,
       32 * ada,
-      [at_draw(after, 2 * ada), to_key(m0, 10 * ada), to_key(m1, 10 * ada), Output { ..to_key(#"", 0), address: fund(), value: assets.from_lovelace(10 * ada) }],
+      [
+        at_draw(after, 2 * ada),
+        to_key(m0, 10 * ada),
+        to_key(m1, 10 * ada),
+        Output {
+          ..to_key(#"", 0),
+          address: fund(),
+          value: assets.from_lovelace(10 * ada),
+        },
+      ],
       [],
       interval.after(2001),
     ),

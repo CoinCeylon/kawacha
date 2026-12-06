@@ -9,8 +9,10 @@ import type { Credential, Ledger } from '../managed/kawacha_eligibility/contract
 export interface KawachaPrivateState {
   /** 32-byte secret: the student's holder secret or the issuer's admin secret */
   secretKey: Uint8Array;
-  /** the student's credential (as issued off-chain, ML-DSA-87 signed) */
+  /** the student's credential (opened from the ML-KEM sealed letter) */
   credential?: Credential;
+  /** the Cardano vault this month's proof is for (kept private) */
+  vaultId?: Uint8Array;
 }
 
 export const witnesses = {
@@ -26,5 +28,9 @@ export const witnesses = {
     const path = ledger.credentials.findPathForLeaf(leaf);
     if (!path) throw new Error('credential not found in issuer tree');
     return [privateState, path] as [KawachaPrivateState, typeof path];
+  },
+  targetVault: ({ privateState }: WitnessContext<Ledger, KawachaPrivateState>): [KawachaPrivateState, Uint8Array] => {
+    if (!privateState.vaultId) throw new Error('no target vault in private state');
+    return [privateState, privateState.vaultId];
   },
 };

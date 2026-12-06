@@ -62,6 +62,9 @@ describe('Kawacha eligibility (Midnight / Compact)', () => {
   const holder = pureCircuits.holderKey(studentSecret);
   const leaf = pureCircuits.credentialLeaf(holder, credential);
   const tag = pureCircuits.beneficiaryTag(holder, vaultId);
+  const student = { secretKey: studentSecret, credential, vaultId };
+  const recordFor = (period: bigint) =>
+    pureCircuits.eligibilityRecord(tag, period, pureCircuits.monthlyPseudonym(studentSecret, tag, period));
 
   beforeEach(async () => {
     sim = new Sim();
@@ -76,13 +79,37 @@ describe('Kawacha eligibility (Midnight / Compact)', () => {
 
   it('issuer issues; student proves eligibility privately; record is public', async () => {
     await sim.run('issueCredential', leaf);
-    sim.as({ secretKey: studentSecret, credential });
-    await sim.run('proveEligibility', vaultId, 4n);
-    const record = pureCircuits.eligibilityRecord(vaultId, tag, 4n);
-    expect(sim.state.eligibility.member(record)).toBe(true);
+    sim.as(student);
+    await sim.run('proveEligibility', 4n);
+    expect(sim.state.eligibility.member(recordFor(4n))).toBe(true);
     expect(sim.state.proofsAccepted).toBe(1n);
-    // The public state contains only the record hash — no holder, income or institution.
+    // The public state contains only the record hash — no holder, vault, income or institution.
     expect([...sim.state.eligibility].length).toBe(1);
+  });
+
+  it('rotating pseudonyms: months are unlinkable and outsiders cannot recompute records', async () => {
+    await sim.run('issueCredential', leaf);
+    sim.as(student);
+    await sim.run('proveEligibility', 4n);
+    await sim.run('proveEligibility', 5n);
+    const n4 = pureCircuits.monthlyPseudonym(studentSecret, tag, 4n);
+    const n5 = pureCircuits.monthlyPseudonym(studentSecret, tag, 5n);
+    expect(n4).not.toEqual(n5);
+    expect(sim.state.eligibility.member(recordFor(5n))).toBe(true);
+    // An observer who knows the vault, its public tag and the public holder key
+    // still cannot produce the pseudonym (it needs the secret key).
+    const guess = pureCircuits.eligibilityRecord(tag, 4n, pureCircuits.monthlyPseudonym(holder, tag, 4n));
+    expect(sim.state.eligibility.member(guess)).toBe(false);
+  });
+
+  it('a different eligible student cannot prove for someone else\'s vault', async () => {
+    const other = bytes(8);
+    const otherCred: Credential = { ...credential, salt: bytes(7) };
+    await sim.run('issueCredential', pureCircuits.credentialLeaf(pureCircuits.holderKey(other), otherCred));
+    sim.as({ secretKey: other, credential: otherCred, vaultId });
+    await sim.run('proveEligibility', 4n);
+    // Their record is bound to THEIR tag, never to the victim vault's tag.
+    expect(sim.state.eligibility.member(recordFor(4n))).toBe(false);
   });
 
   it('a non-issuer cannot issue credentials', async () => {
@@ -91,28 +118,28 @@ describe('Kawacha eligibility (Midnight / Compact)', () => {
   });
 
   it('an un-issued credential cannot prove anything', async () => {
-    sim.as({ secretKey: studentSecret, credential });
-    await expect(sim.run('proveEligibility', vaultId, 4n)).rejects.toThrow();
+    sim.as(student);
+    await expect(sim.run('proveEligibility', 4n)).rejects.toThrow();
   });
 
   it('income above the programme limit is rejected', async () => {
     const rich: Credential = { ...credential, incomeBand: 7n };
     await sim.run('issueCredential', pureCircuits.credentialLeaf(holder, rich));
-    sim.as({ secretKey: studentSecret, credential: rich });
-    await expect(sim.run('proveEligibility', vaultId, 4n)).rejects.toThrow(/income band/);
+    sim.as({ ...student, credential: rich });
+    await expect(sim.run('proveEligibility', 4n)).rejects.toThrow(/income band/);
   });
 
   it('last term’s credential stops working when the term changes', async () => {
     await sim.run('issueCredential', leaf);
     await sim.run('setTerm', 202602n, 3n);
-    sim.as({ secretKey: studentSecret, credential });
-    await expect(sim.run('proveEligibility', vaultId, 5n)).rejects.toThrow(/current term/);
+    sim.as(student);
+    await expect(sim.run('proveEligibility', 5n)).rejects.toThrow(/current term/);
   });
 
   it('someone else cannot use the student’s credential', async () => {
     await sim.run('issueCredential', leaf);
-    sim.as({ secretKey: bytes(3), credential });
-    await expect(sim.run('proveEligibility', vaultId, 4n)).rejects.toThrow();
+    sim.as({ ...student, secretKey: bytes(3) });
+    await expect(sim.run('proveEligibility', 4n)).rejects.toThrow();
   });
 
   it('every administrator access is logged publicly', async () => {

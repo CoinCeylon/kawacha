@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { deserializeDatum, serializeData } from '@meshsdk/core';
-import { vaultScript, receiptScript, drawScript, vaultDatumToData, vaultDatumFromJson, vaultIdFor, redeemers, type VaultDatum, type Blueprint } from '../src/index.js';
+import { vaultScript, receiptScript, drawScript, fundScript, stakeScript, vaultAddress, vaultDatumToData, vaultDatumFromJson, fundDatumToData, fundDatumFromJson, vaultIdFor, redeemers, type VaultDatum, type FundDatum, type Blueprint } from '../src/index.js';
 import { xmssKeygen, xmssSign, H } from '@kawacha/pq';
 import { cancelIntent } from '@kawacha/core';
 
@@ -16,10 +16,12 @@ const sample: VaultDatum = {
   startMs: 1_766_000_000_000n,
   periodMs: 2_592_000_000n,
   mode: 0,
-  pqRoot: 'e1'.repeat(32),
-  pqSeed: '2b'.repeat(32),
-  pqHeight: 8,
-  pqNextLeaf: 0,
+  guardians: [
+    { root: 'e1'.repeat(32), seed: '2b'.repeat(32), height: 8, nextLeaf: 0 },
+    { root: 'e2'.repeat(32), seed: '2c'.repeat(32), height: 8, nextLeaf: 3 },
+    { root: 'e3'.repeat(32), seed: '2d'.repeat(32), height: 4, nextLeaf: 1 },
+  ],
+  guardianThreshold: 2,
   attesters: ['01'.repeat(32), '02'.repeat(32)],
   threshold: 2,
   beneficiaryTag: '74'.repeat(32),
@@ -31,6 +33,17 @@ describe('blueprint → scripts (offline)', () => {
     expect(v.address.startsWith('addr_test1w')).toBe(true);
     expect(v.hash).toBe(bp.validators.find((x) => x.title === 'vault.vault.spend')!.hash);
     expect(drawScript(bp).hash).toHaveLength(56);
+    expect(fundScript(bp).address.startsWith('addr_test1w')).toBe(true);
+  });
+  it('auto-stake: every vault gets its OWN staking credential and a staked address', () => {
+    const v = vaultScript(bp);
+    const a = stakeScript(bp, v.hash, 'bb'.repeat(28), 'a1'.repeat(32));
+    const b = stakeScript(bp, v.hash, 'bb'.repeat(28), 'b2'.repeat(32));
+    expect(a.hash).not.toBe(b.hash);
+    expect(a.rewardAddress.startsWith('stake_test1')).toBe(true);
+    const addr = vaultAddress(bp, a.hash);
+    expect(addr.startsWith('addr_test1x')).toBe(true); // script payment + script stake
+    expect(addr).not.toBe(v.address);
   });
   it('receipt policy is unique per seed UTxO', () => {
     const v = vaultScript(bp);
@@ -48,12 +61,16 @@ describe('datum + redeemer encoding', () => {
     const cbor = serializeData(vaultDatumToData(sample), 'Mesh');
     expect(vaultDatumFromJson(deserializeDatum(cbor))).toEqual(sample);
   });
-  it('cancel redeemer carries a full quantum-safe signature (~2.3 KB)', () => {
-    const kp = xmssKeygen(H(new Uint8Array([1])), H(new Uint8Array([2])), 4);
-    const sig = xmssSign(kp, 0, cancelIntent(sample.vaultId, '11'.repeat(28)));
-    const cbor = serializeData(redeemers.cancel('11'.repeat(28), sig), 'Mesh');
-    expect(cbor.length / 2).toBeGreaterThan(2200);
-    expect(cbor.length / 2).toBeLessThan(2600);
+  it('2-of-3 council cancel redeemer carries two quantum-safe signatures (~4.7 KB)', () => {
+    const msg = cancelIntent(sample.vaultId, '11'.repeat(28));
+    const sigs = [0, 2].map((i) => ({ index: i, sig: xmssSign(xmssKeygen(H(new Uint8Array([i])), H(new Uint8Array([9])), 4), 0, msg) }));
+    const cbor = serializeData(redeemers.cancel('11'.repeat(28), sigs), 'Mesh');
+    expect(cbor.length / 2).toBeGreaterThan(4400);
+    expect(cbor.length / 2).toBeLessThan(5200);
+  });
+  it('fund datum round-trips through CBOR', () => {
+    const f: FundDatum = { manager: '0e'.repeat(28), vaultHash: 'aa'.repeat(28), perPeriod: 10_000_000n, periodMs: 2_592_000_000n, members: [{ vaultId: 'a1'.repeat(32), paid: 30_000_000n, joinedMs: 1_766_000_000_000n }] };
+    expect(fundDatumFromJson(deserializeDatum(serializeData(fundDatumToData(f), 'Mesh')))).toEqual(f);
   });
 });
 

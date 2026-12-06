@@ -8,6 +8,7 @@ import { Create } from './components/Create';
 import { Boxes } from './components/VaultCard';
 import { Receive } from './components/Receive';
 import { Explore } from './components/Explore';
+import { School } from './components/School';
 
 const MONTH = 30 * 86_400_000;
 
@@ -65,6 +66,7 @@ export function App() {
         {screen.name === 'boxes' && <Boxes />}
         {screen.name === 'receive' && <Receive />}
         {screen.name === 'explore' && <Explore />}
+        {screen.name === 'school' && <School />}
       </main>
       <footer className="time-travel">
         <label>

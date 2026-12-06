@@ -1,6 +1,6 @@
 # 🛡️ Kawacha (කවච · கவசம்) — quantum-safe, private savings vaults on Cardano + Midnight
 
-> **A grandmother locks savings for her grandchild's education. The money is released every month — only while the child is still studying — and stays safe for decades, even against future quantum computers.**
+> **A grandmother locks savings for her grandchild's education. The money grows while it waits, is released every month — only while the child is still studying — and stays safe for decades, even against future quantum computers. If she loses her words, the two people she trusts can help her get new ones.**
 
 UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy & Trusted Applications**, **Digital Finance**, **Governance & Social Impact** · **Hybrid: Cardano + Midnight** · Apache-2.0
 
@@ -8,9 +8,9 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 
 ## Screens
 
-| Home (සිංහල) | Safety words | Private proof → money | Quantum-safe cancel + explorer |
-|---|---|---|---|
-| ![](docs/screenshots/1-home-sinhala.png) | ![](docs/screenshots/2-safety-words.png) | ![](docs/screenshots/3-receive-private-proof.png) | ![](docs/screenshots/4-quantum-safe-cancel-and-explorer.png) |
+| Home (සිංහල) | Trusted helpers | Schools & donors | Student: sealed letter → private proof → money | Council stop, recovery, growth |
+|---|---|---|---|---|
+| ![](docs/screenshots/1-home-sinhala.png) | ![](docs/screenshots/2-trusted-helpers.png) | ![](docs/screenshots/3-schools-and-donors.png) | ![](docs/screenshots/4-receive-private-proof.png) | ![](docs/screenshots/5-council-recovery-growth.png) |
 
 ## Why it matters
 
@@ -19,30 +19,38 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 | Families save for education in cash, gold or bank deposits that a relative can spend early, and scholarship money is paid in lump sums that disappear in a month. | A **time-release vault**: money unlocks month by month, enforced by a Cardano smart contract nobody can override. |
 | Scholarship boards need proof a student is still enrolled and still needy — so students hand over IDs, marks and family income documents again and again. | **Zero-knowledge eligibility on Midnight**: the student proves "enrolled this term, income below the limit" from their own phone. Nobody sees the documents. Every time an administrator opens a private file, a **public log entry** is written. |
 | Savings for a child last 10–20 years. Today's wallet keys (elliptic curves) are expected to be breakable by large quantum computers within that window. | The vault's long-term control key is a **hash-based (XMSS/WOTS) quantum-safe signature, verified inside the Cardano validator** — measured at **~11% of a transaction's CPU budget**. |
+| A single elderly saver can lose her recovery words — and then the money is stuck forever, or one person can be pressured into stopping it. | A **guardian council**: grandma + up to two trusted people, any *m* of *n* must agree, every signature quantum-safe. **Social recovery**: if she loses her words, her helpers install new ones for her on-chain. |
+| Locked savings earn nothing. | **Auto-stake**: every vault has its *own* staking credential, so its ADA earns Cardano staking rewards (~2.5%/yr) — and a contract rule lets rewards flow *only back into that vault*. |
+| Donations to a scholarship fund get spent too fast, or grabbed by whoever applies just before a big gift. | A **donor drip pool**: one shared pool streams a fixed share per student per month into their vaults — never all at once, no back-pay for late joiners. |
+| Students' documents travel by email and WhatsApp, readable by anyone who records them — today or with a future quantum computer. | **Quantum-safe sealed letters**: credentials signed with ML-DSA-87 and encrypted with **ML-KEM-1024** to a key made from the student's 12 words. |
+| Monthly eligibility checks let observers follow a student across months. | **A new private code every month**: Midnight records are unlinkable pseudonyms; outsiders can't recompute them or link one month to the next; the vault id never appears in the proof. |
 | Oversubscribed scholarships are decided behind closed doors. | A **commit–reveal fair draw** on Cardano: unpredictable if even one committee member is honest; anyone can re-check the winners in the app. |
 | Crypto apps are unusable for elders. | Big buttons, **සිංහල / தமிழ் / English**, amounts in **rupees**, plain-language statuses, 12 "safety words" on paper — and an **"Explore the technology"** panel for anyone who wants to verify every hash and signature themselves. |
 
 ## What is technically new
 
 1. **Post-quantum signatures verified on-chain on Cardano today** — no hard fork, no new builtin. Plutus has `blake2b_256`; a Winternitz/XMSS signature needs nothing else. TypeScript signs, Aiken verifies, byte-for-byte (cross-implementation test vectors).
-2. **The ledger holds the one-time-key counter.** Stateful hash-based signatures fail catastrophically if a key is reused (NIST SP 800-208). The vault datum stores `pq_next_leaf`; the validator accepts only that leaf and forces `+1`. Reuse is impossible even if the guardian restores an old phone backup.
-3. **Risk-proportional cryptography.** Frequent, low-value monthly claims use fast Ed25519 attesters; the vault's long-lived, whole-balance control path uses the quantum-safe key.
-4. **Hybrid privacy bridge.** Midnight proves eligibility in zero knowledge; a k-of-n attester committee relays only the public record hash to Cardano.
-5. **Post-quantum credentials.** Institutions sign student credentials with **ML-DSA-87 (Dilithium 5, FIPS 204)**; only a commitment goes on Midnight.
+2. **The ledger holds every one-time-key counter.** Stateful hash-based signatures fail catastrophically if a key is reused (NIST SP 800-208). Each guardian's `next_leaf` lives in the vault datum; the validator accepts only that leaf and forces `+1`. Reuse is impossible even if someone restores an old phone backup.
+3. **Quantum-safe m-of-n multisig with social recovery, on Cardano.** A 2-of-3 council cancel verifies two XMSS signatures in one transaction (measured: 23% CPU, 51% memory). Lost words are replaced by the council — keys are recoverable without any custodian.
+4. **Self-compounding staking with a per-vault credential.** A parameterised staking validator lets the beneficiary choose the pool and forces withdrawn rewards back into the same vault, where they vest on the vault's schedule.
+5. **Unlinkable monthly ZK pseudonyms bridged to Cardano.** `nym = H(sk, tag, month)` is proven in-circuit; attesters read the tag from Cardano (never from the claimant) and only ever see one month's code.
+6. **Risk-proportional cryptography.** Frequent, low-value monthly claims use fast Ed25519 attesters; the vault's long-lived, whole-balance control path uses the quantum-safe key.
+7. **Post-quantum credentials end to end.** Institutions sign with **ML-DSA-87 (FIPS 204)** and deliver with **ML-KEM-1024 (FIPS 203) + AES-256-GCM**; only a commitment goes on Midnight.
+8. **Anti-gaming donor drip.** A pool contract streams donations per student per period with no back-pay — the "stake-just-before-the-top-up" attack is closed by construction.
 
 ## Verified results (all reproducible with `npm run verify`)
 
 | Component | Tests | Highlights |
 |---|---|---|
-| `contracts/cardano` (Aiken v1.1.24, Plutus V3) | **41 passing** (39 unit + 2 property, 200 fuzz runs) | full-transaction tests for claim / top-up / cancel / rotate / draw, 11 attack scenarios rejected |
-| `contracts/midnight` (Compact 0.36.1, language 0.28) | **8 passing** (real compiled circuits on `@midnight-ntwrk/compact-runtime` 0.21) | private eligibility, issuer-only issuance, over-income & expired-term rejected, stolen credential rejected, access log |
-| `packages/pq` | **15 passing** | WOTS, XMSS, recovery phrase → key generations, ML-DSA-87 credentials, BLAKE2b vector = Plutus builtin |
-| `packages/core` | **25 passing** | vesting, intents, RANDAO beacon, fair draw, oracle median/2σ/clamp, attesters |
-| `offchain` (Mesh SDK 1.9.1) | **5 passing** | blueprint → addresses, datum CBOR round-trip, receipt policy params |
-| `services/attester` | **3 passing** | signs only when the Midnight record exists, satisfies on-chain 2-of-3 |
-| `app` | builds; full flow driven in headless Chromium | create → prove → claim → time-travel → quantum-safe cancel → re-verify → forge rejected |
+| `contracts/cardano` (Aiken v1.1.24, Plutus V3) | **65 passing** (63 unit + 2 property, 200 fuzz runs) | full-transaction tests for vault (council cancel, rotate, social recovery, claim, top-up), auto-stake, drip pool, receipt policy and fair draw; 25 attack scenarios rejected |
+| `contracts/midnight` (Compact 0.36.1, language 0.28) | **10 passing** (real compiled circuits on `@midnight-ntwrk/compact-runtime` 0.21) | private eligibility, unlinkable monthly pseudonyms, someone else's vault rejected, over-income / expired term / stolen credential rejected, access log |
+| `packages/pq` | **19 passing** | WOTS, XMSS, recovery phrase → key generations, ML-DSA-87 credentials, ML-KEM-1024 sealed letters (wrong reader, tampered body and forged sender all rejected) |
+| `packages/core` | **30 passing** | vesting, council intents, RANDAO beacon, fair draw, oracle, attesters, staking growth, drip math |
+| `offchain` (Mesh SDK 1.9.1) | **7 passing** | per-vault staking addresses, datum/fund CBOR round-trips, 2-of-3 council redeemer size |
+| `services/attester` | **5 passing** | rotating-pseudonym checks, replay to another vault rejected, fake vault UTxO rejected, on-chain 2-of-3 |
+| `app` | builds; full flow driven in headless Chromium | helpers + 2-of-3 → donor pool → sealed letter → private monthly proof → claim → growth compounding → social recovery → council stop → re-verify → forge rejected |
 
-**On-chain cost of a quantum-safe guardian cancel (full transaction):** 1.20 × 10⁹ CPU (12% of the 10 × 10⁹ limit), 3.70 × 10⁶ memory (26% of 14 × 10⁶). A claim with two eligibility attestations: 0.25 × 10⁹ CPU.
+**Measured on-chain costs (full transactions):** single-guardian rotate 1.15 × 10⁹ CPU / 3.57 × 10⁶ mem (12% / 26%); **2-of-3 council cancel 2.30 × 10⁹ / 7.11 × 10⁶ (23% / 51%)**; social recovery 2.25 × 10⁹ / 6.99 × 10⁶; claim with two attestations 0.27 × 10⁹ / 0.47 × 10⁶; drip 0.17 × 10⁹; reward compounding 0.08 × 10⁹. Limits: 10 × 10⁹ CPU, 14 × 10⁶ memory per transaction. **136 automated tests in total.**
 
 ## Quick start
 
@@ -77,15 +85,16 @@ Live on Cardano Preprod (needs a free Blockfrost key and a throw-away test walle
 ## Repository map
 
 ```
-contracts/cardano    Aiken validators: vault (spend), receipt (one-shot mint), draw (RANDAO lottery)
-contracts/midnight   Compact contract: ZK eligibility proofs + public privacy-access log
-packages/pq          Quantum-safe crypto: WOTS / XMSS over BLAKE2b, recovery phrase, ML-DSA-87 credentials
+contracts/cardano    Aiken validators: vault (council, recovery), receipt (one-shot mint), stake (auto-stake),
+                     fund (donor drip pool), draw (RANDAO lottery)
+contracts/midnight   Compact contract: ZK eligibility with rotating monthly pseudonyms + public access log
+packages/pq          Quantum-safe crypto: WOTS / XMSS, recovery phrase, ML-DSA-87 credentials, ML-KEM-1024 letters
 packages/core        Shared protocol logic: vesting, intents, beacon, fair draw, oracle, attesters, money
 offchain             Mesh SDK transaction builders + Preprod CLI
 services/attester    k-of-n relay from Midnight eligibility records to Cardano attestations
-app                  Trilingual big-button web app with an in-browser technology explorer
+app                  Trilingual big-button web app: families, students, schools & donors, technology explorer
 docs                 Architecture, security, privacy, adoption brief, demo script, pitch, references
-scripts              setup-tools.sh, verify-all.sh
+scripts              setup-tools.sh, verify-all.sh, vendor-aiken-deps.sh
 ```
 
 ## Documentation

@@ -19,8 +19,9 @@ else
 fi
 echo "package manager: $PM"
 
-step "Cardano contracts (Aiken): compile + 41 tests incl. quantum-safe signature verification"
+step "Cardano contracts (Aiken): compile + 65 tests (council, auto-stake, drip pool, quantum-safe signatures)"
 command -v aiken >/dev/null || { echo "aiken not found — run scripts/setup-tools.sh"; exit 1; }
+[ -d contracts/cardano/build/packages/aiken-lang-stdlib ] || bash scripts/vendor-aiken-deps.sh
 (cd contracts/cardano && aiken check --max-success 200 && aiken build)
 
 step "Midnight contract (Compact): compile"

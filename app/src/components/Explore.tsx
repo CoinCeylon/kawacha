@@ -3,7 +3,8 @@ import {
   H, toHex, fromHex, utf8ToBytes, masterSeed, selectionSeed, rankApplicants, commitment,
   committeeCaptureProbability, formatAda,
 } from '@kawacha/core';
-import { xmssKeygen, xmssSign, xmssVerify, signatureBytes } from '@kawacha/pq';
+import { xmssKeygen, xmssSign, xmssVerify, signatureBytes, letterKeyFromPhrase, sealLetter, openLetter, newRecoveryPhrase, KEM_SIZES } from '@kawacha/pq';
+import { uintBE, concatBytes } from '@kawacha/core';
 import { useApp } from '../lib/context';
 import { Card } from './ui';
 
@@ -15,6 +16,8 @@ export function Explore() {
       <p className="lead">Everything below runs in your browser with the same code the smart contracts use. Nothing is a picture: every hash and signature is computed live.</p>
       <HashChecker />
       <QuantumDemo />
+      <SealedLetterDemo />
+      <RotatingCodesDemo />
       <FairDraw />
       <Card>
         <h2>💱 Rupee price (oracle with outlier filter)</h2>
@@ -78,7 +81,13 @@ function QuantumDemo() {
     <Card>
       <h2>⚛️ Quantum-safe signature, live</h2>
       <p>Today’s wallets use elliptic-curve keys that a large quantum computer could break (Shor’s algorithm). Kawacha’s guardian key uses only hashing — the one thing quantum computers cannot meaningfully speed up (Grover only halves the security bits: 256 → 128).</p>
-      <p>On Cardano this check costs about <b>11% of a transaction’s CPU budget</b> (measured: 1.14 billion units for a 256-signature tree).</p>
+      <p>Measured inside the Cardano validator:</p>
+      <table className="kv"><tbody>
+        <tr><th>One guardian signature</th><td>~11% of a transaction’s CPU budget, ~25% of memory</td></tr>
+        <tr><th>2-of-3 family council (cancel)</th><td>23% CPU · 51% memory</td></tr>
+        <tr><th>Social recovery (2 helpers)</th><td>23% CPU · 50% memory</td></tr>
+      </tbody></table>
+      <p className="muted">Each guardian’s one-time-key counter is stored in the vault itself, so a key can never be used twice — even if someone restores an old phone backup.</p>
       <button className="primary" onClick={run}>Make a key, sign, verify, try to forge</button>
       {state && <p className="note">Key + signature + verify in {state.ms.toFixed(0)} ms · {state.bytes} bytes · valid: {state.ok ? '✅' : '❌'} · forgery accepted: {state.forged ? '😱 yes' : '🛡️ no'}</p>}
     </Card>
@@ -115,6 +124,51 @@ function FairDraw() {
           <p className="muted">Change any single secret and the whole ranking changes. That is what makes it fair.</p>
         </>
       )}
+    </Card>
+  );
+}
+
+function SealedLetterDemo() {
+  const [out, setOut] = useState<string>('');
+  const run = () => {
+    const t0 = performance.now();
+    const student = letterKeyFromPhrase(newRecoveryPhrase());
+    const stranger = letterKeyFromPhrase(newRecoveryPhrase());
+    const letter = sealLetter(student.publicKey, { v: 1, from: 'University of Kelaniya', purpose: 'demo', createdAt: Date.now() }, utf8ToBytes('Enrolled 2026 · income band 2'));
+    const text = new TextDecoder().decode(openLetter(student.secretKey, letter));
+    let strangerOk = false;
+    try { openLetter(stranger.secretKey, letter); strangerOk = true; } catch { /* expected */ }
+    let fakeOk = false;
+    try { openLetter(student.secretKey, { ...letter, header: { ...letter.header, from: 'Fake University' } }); fakeOk = true; } catch { /* expected */ }
+    setOut(`Opened by the student: "${text}" · a stranger could open it: ${strangerOk ? '😱 yes' : '🛡️ no'} · a forged sender name accepted: ${fakeOk ? '😱 yes' : '🛡️ no'} · capsule ${KEM_SIZES.cipherText} bytes · ${(performance.now() - t0).toFixed(0)} ms`);
+  };
+  return (
+    <Card>
+      <h2>📩 Quantum-safe sealed letter (ML-KEM-1024)</h2>
+      <p>Universities send each student their credential in a letter only the student’s phone can open. Today’s encryption (RSA, elliptic curves) can be recorded now and broken later by a quantum computer — “harvest now, decrypt later”. ML-KEM-1024 (NIST FIPS 203) is built to resist that.</p>
+      <button className="primary" onClick={run}>Seal a letter, open it, try a stranger, try a forgery</button>
+      {out && <p className="note">{out}</p>}
+    </Card>
+  );
+}
+
+function RotatingCodesDemo() {
+  const [secret, setSecret] = useState('nethmi-private-key');
+  const tag = toHex(H(utf8ToBytes('demo-vault-tag')));
+  const sk = H(utf8ToBytes(secret));
+  const rows = [0, 1, 2, 3].map((p) => {
+    const nym = toHex(H(concatBytes(utf8ToBytes('kawacha:nym:v2'), sk, fromHex(tag), uintBE(p, 8))));
+    const rec = toHex(H(concatBytes(utf8ToBytes('kawacha:elig:v2'), fromHex(tag), uintBE(p, 8), fromHex(nym))));
+    return { p, nym, rec };
+  });
+  return (
+    <Card>
+      <h2>🔄 A new private code every month</h2>
+      <p>Each month the student’s proof uses a fresh code made from their secret key. The public record looks random, can’t be computed by outsiders, and can’t be linked to last month’s — so nobody can follow a student’s claims over time.</p>
+      <label className="field"><span>Student’s secret (stays on the phone)</span><input value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+      <table className="kv"><tbody>
+        {rows.map((r) => <tr key={r.p}><th>Month {r.p + 1}</th><td>code <code>{r.nym.slice(0, 10)}…</code><br />public record <code>{r.rec.slice(0, 10)}…</code></td></tr>)}
+      </tbody></table>
     </Card>
   );
 }

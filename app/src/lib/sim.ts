@@ -1,27 +1,44 @@
 /**
- * Practice-mode ledger: a local simulation of the Cardano vault + Midnight
- * eligibility flow that enforces THE SAME RULES as contracts/cardano/validators/vault.ak,
- * using the REAL cryptography (XMSS/WOTS signing + verification, Ed25519
- * attester signatures, BLAKE2b). Nothing here is mocked except the network.
- *
- * Used for: judging demos without a wallet, the 2–4 minute video, and letting
- * grandma try everything with zero risk. Live Preprod mode reads real vaults
- * (see live.ts) and submits through the CLI / wallet.
+ * Practice-mode ledger: a local simulation of the Cardano vault, staking,
+ * drip-pool and Midnight eligibility flows that enforces THE SAME RULES as
+ * contracts/cardano/validators/*.ak and the Compact contract, using the REAL
+ * cryptography:
+ *   - XMSS/WOTS quantum-safe signatures, one per guardian, verified like vault.ak
+ *   - ML-KEM-1024 sealed letters carrying ML-DSA-87 signed credentials
+ *   - Ed25519 attester signatures checked with the on-chain k-of-n rule
+ *   - BLAKE2b everywhere
+ * Only the network is simulated. Live Preprod mode goes through offchain/.
  */
 import {
-  vestedAt, claimable, periodIndex, cancelIntent, rotateIntent, eligibilityMessage,
+  vestedAt, claimable, periodIndex, cancelIntent, replaceIntent, eligibilityMessage,
   attesterFromSeed, attest, checkAttestations, H, toHex, fromHex, utf8ToBytes, concatBytes,
+  stakingRewards, dripAmount, uintBE,
   type Attestation, type Schedule,
 } from '@kawacha/core';
 import {
   guardianKey, xmssSign, xmssVerify, signatureToJson, signatureFromJson, newRecoveryPhrase,
-  type XmssKeyPair, type XmssSignatureJson,
+  letterKeyFromPhrase, sealCredential, openCredential, issuerKeygen, issueCredential, credentialId,
+  type XmssSignatureJson, type SealedLetter, type SignedCredential,
 } from '@kawacha/pq';
 
 export const DEMO_ATTESTERS = [11, 22, 33].map((i) => attesterFromSeed(new Uint8Array(32).fill(i)));
 export const DEMO_ATTESTER_KEYS = DEMO_ATTESTERS.map((a) => toHex(a.publicKey));
 export const DEMO_ATTESTER_NAMES = ['University registry', 'Scholarship board', 'Independent auditor'];
-export const PQ_HEIGHT = 8;
+export const DEMO_INSTITUTION = 'University of Kelaniya';
+const DEMO_ISSUER = issuerKeygen(new Uint8Array(32).fill(77));
+export const OWNER_HEIGHT = 8;
+export const HELPER_HEIGHT = 6;
+export const DEMO_POOL = 'KAWA · community stake pool';
+
+export interface GuardianState {
+  name: string;
+  root: string;
+  seed: string;
+  height: number;
+  nextLeaf: number;
+  /** practice only: lets the demo sign without retyping 12 words */
+  practicePhrase?: string;
+}
 
 export interface VaultState {
   id: string;
@@ -33,18 +50,21 @@ export interface VaultState {
   startMs: bigint;
   periodMs: bigint;
   mode: 0 | 1;
-  pqRoot: string;
-  pqSeed: string;
-  pqHeight: number;
-  pqNextLeaf: number;
+  guardians: GuardianState[];
+  guardianThreshold: number;
   threshold: number;
   attesters: string[];
   beneficiaryTag: string;
   locked: bigint;
   closed: boolean;
   createdMs: number;
-  /** practice only: lets the demo re-sign without retyping 12 words */
-  practicePhrase?: string;
+  /** auto-stake: delegated since (ms); rewards not yet compounded accrue from here */
+  stakedSinceMs: number;
+  compounded: bigint;
+  /** practice-only student secret phrase (drives Midnight + ML-KEM keys) */
+  studentPhrase?: string;
+  letter?: SealedLetter;
+  letterOpened?: boolean;
   history: VaultEvent[];
 }
 
@@ -55,30 +75,48 @@ export interface PqProof {
   seed: string;
   height: number;
   signature: XmssSignatureJson;
+  guardian: string;
 }
 
 export interface VaultEvent {
-  kind: 'created' | 'claimed' | 'topup' | 'cancelled' | 'rotated' | 'proved';
+  kind: 'created' | 'claimed' | 'topup' | 'cancelled' | 'recovered' | 'proved' | 'grew' | 'drip' | 'letter';
   atMs: number;
   amount?: bigint;
   txHash: string;
   period?: string;
   attestations?: Attestation[];
-  pq?: PqProof;
+  pq?: PqProof[];
   record?: string;
+  nym?: string;
+}
+
+export interface PoolState {
+  name: string;
+  balance: bigint;
+  perPeriod: bigint;
+  periodMs: bigint;
+  members: { vaultId: string; paid: bigint; joinedMs: bigint }[];
+  donations: { from: string; amount: bigint; atMs: number }[];
 }
 
 export interface Ledger {
   vaults: VaultState[];
   /** simulated Midnight `eligibility` set: public record hashes only */
   eligibility: string[];
+  pool: PoolState;
   offsetMs: number;
 }
 
-const KEY = 'kawacha-practice-ledger-v1';
+const KEY = 'kawacha-practice-ledger-v2';
+const MONTH = 30n * 86_400_000n;
 
 export function emptyLedger(): Ledger {
-  return { vaults: [], eligibility: [], offsetMs: 0 };
+  return {
+    vaults: [],
+    eligibility: [],
+    pool: { name: 'Kelaniya Alumni Scholarship Pool', balance: 2_000_000n, perPeriod: 0n, periodMs: MONTH, members: [], donations: [] },
+    offsetMs: 0,
+  };
 }
 
 export function nowMs(l: Ledger): bigint {
@@ -113,6 +151,21 @@ export function schedule(v: VaultState): Schedule {
   return { total: v.total, tranche: v.tranche, startMs: v.startMs, periodMs: v.periodMs, mode: v.mode };
 }
 
+function replace(l: Ledger, v: VaultState): Ledger {
+  return { ...l, vaults: l.vaults.map((x) => (x.id === v.id ? v : x)) };
+}
+
+export class RuleError extends Error {}
+
+export { newRecoveryPhrase };
+
+// ---- creation -----------------------------------------------------------------
+
+export interface HelperInput {
+  name: string;
+  phrase: string;
+}
+
 export interface CreateInput {
   name: string;
   relation: string;
@@ -122,18 +175,34 @@ export interface CreateInput {
   periodMs: bigint;
   mode: 0 | 1;
   studyGate: boolean;
-  phrase: string | null;
+  ownerName: string;
+  /** null = irrevocable vault */
+  ownerPhrase: string | null;
+  helpers: HelperInput[];
+  guardianThreshold: number;
 }
 
-export { newRecoveryPhrase };
+function guardianOf(name: string, phrase: string, height: number): GuardianState {
+  const k = guardianKey(phrase, 0, height);
+  return { name, root: toHex(k.publicKey.root), seed: toHex(k.publicKey.seed), height, nextLeaf: 0, practicePhrase: phrase };
+}
 
-export function createVault(l: Ledger, inp: CreateInput): { ledger: Ledger; vault: VaultState; key?: XmssKeyPair } {
+/** Midnight holder key from the student's phrase (simplified: same hashing family). */
+function studentSecret(phrase: string): Uint8Array {
+  return H(concatBytes(utf8ToBytes('kawacha/midnight/sk'), utf8ToBytes(phrase)));
+}
+
+export function createVault(l: Ledger, inp: CreateInput): { ledger: Ledger; vault: VaultState } {
   if (inp.total <= 0n || inp.tranche <= 0n || inp.periodMs <= 0n) throw new Error('invalid schedule');
-  const key = inp.phrase ? guardianKey(inp.phrase, 0, PQ_HEIGHT) : undefined;
+  const guardians = inp.ownerPhrase
+    ? [guardianOf(inp.ownerName, inp.ownerPhrase, OWNER_HEIGHT), ...inp.helpers.map((h) => guardianOf(h.name, h.phrase, HELPER_HEIGHT))]
+    : [];
+  const threshold = guardians.length === 0 ? 0 : Math.max(1, Math.min(inp.guardianThreshold, guardians.length, 3));
   const id = toHex(H(utf8ToBytes(`${inp.name}|${Date.now()}|${Math.random()}`)));
-  // Beneficiary tag: on the real network this is computed with the Midnight
-  // contract's pure circuit beneficiaryTag(holderKey(sk), vaultId).
-  const tag = toHex(H(concatBytes(utf8ToBytes('kawacha:tag:v1'), fromHex(id))));
+  const studentPhrase = inp.studyGate ? newRecoveryPhrase() : undefined;
+  const holder = studentPhrase ? studentSecret(studentPhrase) : new Uint8Array(32);
+  const tag = toHex(H(concatBytes(utf8ToBytes('kawacha:tag:v1'), H(holder), fromHex(id))));
+  const now = Number(nowMs(l));
   const v: VaultState = {
     id,
     name: inp.name,
@@ -144,33 +213,88 @@ export function createVault(l: Ledger, inp: CreateInput): { ledger: Ledger; vaul
     startMs: inp.startMs,
     periodMs: inp.periodMs,
     mode: inp.mode,
-    pqRoot: key ? toHex(key.publicKey.root) : '00'.repeat(32),
-    pqSeed: key ? toHex(key.publicKey.seed) : '00'.repeat(32),
-    pqHeight: key ? PQ_HEIGHT : 0,
-    pqNextLeaf: 0,
+    guardians,
+    guardianThreshold: threshold,
     threshold: inp.studyGate ? 2 : 0,
     attesters: inp.studyGate ? DEMO_ATTESTER_KEYS : [],
     beneficiaryTag: tag,
     locked: inp.total + 2_000_000n,
     closed: false,
-    createdMs: Number(nowMs(l)),
-    practicePhrase: inp.phrase ?? undefined,
-    history: [],
+    createdMs: now,
+    stakedSinceMs: now,
+    compounded: 0n,
+    studentPhrase,
+    history: [{ kind: 'created', atMs: now, amount: inp.total, txHash: txHash(['create', id]) }],
   };
-  v.history.push({ kind: 'created', atMs: v.createdMs, amount: inp.total, txHash: txHash(['create', id]) });
-  return { ledger: { ...l, vaults: [...l.vaults, v] }, vault: v, key };
+  return { ledger: { ...l, vaults: [...l.vaults, v] }, vault: v };
 }
 
-function replace(l: Ledger, v: VaultState): Ledger {
-  return { ...l, vaults: l.vaults.map((x) => (x.id === v.id ? v : x)) };
+// ---- auto-stake -------------------------------------------------------------------
+
+/** Rewards earned since the last compounding (whole 5-day epochs). */
+export function pendingGrowth(l: Ledger, v: VaultState): bigint {
+  if (v.closed) return 0n;
+  return stakingRewards(v.locked, nowMs(l) - BigInt(v.stakedSinceMs));
 }
 
-/** Practice Midnight proof: records the public eligibility record for (vault, period). */
-export function proveStudying(l: Ledger, v: VaultState): { ledger: Ledger; record: string; period: bigint } {
+/** stake.ak `withdraw` + vault.ak `TopUp`: rewards can only go back INTO the vault. */
+export function compoundGrowth(l: Ledger, v: VaultState): { ledger: Ledger; added: bigint } {
+  const added = pendingGrowth(l, v);
+  if (added <= 0n) throw new RuleError('noGrowth');
+  const now = Number(nowMs(l));
+  const nv: VaultState = {
+    ...v,
+    total: v.total + added,
+    locked: v.locked + added,
+    compounded: v.compounded + added,
+    stakedSinceMs: now,
+    history: [...v.history, { kind: 'grew', atMs: now, amount: added, txHash: txHash(['compound', v.id, now]) }],
+  };
+  return { ledger: replace(l, nv), added };
+}
+
+// ---- ML-KEM sealed letters ----------------------------------------------------
+
+export function sendLetter(l: Ledger, v: VaultState): Ledger {
+  if (!v.studentPhrase) throw new RuleError('noStudent');
+  const holder = toHex(H(studentSecret(v.studentPhrase)));
+  const sc: SignedCredential = issueCredential(
+    { holder, institution: DEMO_INSTITUTION, term: 202601, incomeBand: 2, issuedAt: Number(nowMs(l)) },
+    DEMO_ISSUER,
+  );
+  const letter = sealCredential(letterKeyFromPhrase(v.studentPhrase).publicKey, DEMO_INSTITUTION, sc);
+  const nv: VaultState = { ...v, letter, letterOpened: false, history: [...v.history, { kind: 'letter', atMs: Number(nowMs(l)), txHash: credentialId(sc.credential) }] };
+  return replace(l, nv);
+}
+
+export function openStudentLetter(l: Ledger, v: VaultState): { ledger: Ledger; genuine: boolean; credential: SignedCredential } {
+  if (!v.letter || !v.studentPhrase) throw new RuleError('noLetter');
+  const opened = openCredential(letterKeyFromPhrase(v.studentPhrase).secretKey, v.letter);
+  return { ledger: replace(l, { ...v, letterOpened: opened.genuine }), genuine: opened.genuine, credential: opened.credential };
+}
+
+// ---- Midnight eligibility with rotating monthly pseudonyms ------------------------
+
+/** Same shape as the Compact `monthlyPseudonym` / `eligibilityRecord` (v2). */
+export function monthlyPseudonym(v: VaultState, period: bigint): string {
+  const sk = studentSecret(v.studentPhrase ?? '');
+  return toHex(H(concatBytes(utf8ToBytes('kawacha:nym:v2'), sk, fromHex(v.beneficiaryTag), uintBE(period, 8))));
+}
+
+export function recordOf(tag: string, period: bigint, nym: string): string {
+  return toHex(H(concatBytes(utf8ToBytes('kawacha:elig:v2'), fromHex(tag), uintBE(period, 8), fromHex(nym))));
+}
+
+export function proveStudying(l: Ledger, v: VaultState): { ledger: Ledger; record: string; nym: string; period: bigint } {
+  if (v.threshold > 0 && !v.letterOpened) throw new RuleError('needLetter');
   const period = periodIndex(v, nowMs(l));
-  const record = toHex(H(concatBytes(utf8ToBytes('kawacha:elig:v1'), fromHex(v.id), fromHex(v.beneficiaryTag), new TextEncoder().encode(period.toString()))));
-  const nv: VaultState = { ...v, history: [...v.history, { kind: 'proved', atMs: Number(nowMs(l)), txHash: txHash(['prove', v.id, period]), period: period.toString(), record }] };
-  return { ledger: { ...replace(l, nv), eligibility: [...new Set([...l.eligibility, record])] }, record, period };
+  const nym = monthlyPseudonym(v, period);
+  const record = recordOf(v.beneficiaryTag, period, nym);
+  const nv: VaultState = {
+    ...v,
+    history: [...v.history, { kind: 'proved', atMs: Number(nowMs(l)), txHash: txHash(['prove', period]), period: period.toString(), record, nym }],
+  };
+  return { ledger: { ...replace(l, nv), eligibility: [...new Set([...l.eligibility, record])] }, record, nym, period };
 }
 
 export function isProved(l: Ledger, v: VaultState): boolean {
@@ -178,16 +302,16 @@ export function isProved(l: Ledger, v: VaultState): boolean {
   return v.history.some((e) => e.kind === 'proved' && e.period === period && e.record && l.eligibility.includes(e.record));
 }
 
-/** Attesters sign only if the record exists — exactly like services/attester. */
+/** Attesters: read the tag from the vault, recompute H(tag, period, nym), sign if present. */
 export function collectAttestations(l: Ledger, v: VaultState): Attestation[] {
-  if (!isProved(l, v)) return [];
   const period = periodIndex(v, nowMs(l));
+  const proof = [...v.history].reverse().find((e) => e.kind === 'proved' && e.period === period.toString());
+  if (!proof?.nym || !l.eligibility.includes(recordOf(v.beneficiaryTag, period, proof.nym))) return [];
   return DEMO_ATTESTERS.slice(0, 2).map((a, i) => attest(a, i, v.id, period));
 }
 
-export class RuleError extends Error {}
+// ---- claims & top-ups -------------------------------------------------------------
 
-/** Claim: mirrors vault.ak `Claim` branch. */
 export function claim(l: Ledger, v: VaultState): { ledger: Ledger; amount: bigint } {
   if (v.closed) throw new RuleError('closed');
   const now = nowMs(l);
@@ -210,58 +334,108 @@ export function claim(l: Ledger, v: VaultState): { ledger: Ledger; amount: bigin
   return { ledger: replace(l, nv), amount };
 }
 
-export function topUp(l: Ledger, v: VaultState, add: bigint): Ledger {
+export function topUp(l: Ledger, v: VaultState, add: bigint, kind: 'topup' | 'drip' = 'topup'): Ledger {
   if (add <= 0n || v.closed) throw new RuleError('invalid');
-  const nv: VaultState = { ...v, total: v.total + add, locked: v.locked + add, history: [...v.history, { kind: 'topup', atMs: Number(nowMs(l)), amount: add, txHash: txHash(['topup', v.id, add]) }] };
+  const nv: VaultState = { ...v, total: v.total + add, locked: v.locked + add, history: [...v.history, { kind, atMs: Number(nowMs(l)), amount: add, txHash: txHash([kind, v.id, add]) }] };
   return replace(l, nv);
 }
 
-/** Guardian cancel with a REAL quantum-safe signature, verified like vault.ak does. */
-export function guardianCancel(l: Ledger, v: VaultState, phrase: string, destKeyHash = '11'.repeat(28)): { ledger: Ledger; returned: bigint; proof: PqProof } {
-  if (v.pqHeight === 0) throw new RuleError('irrevocable');
-  const key = guardianKey(phrase, 0, v.pqHeight);
-  if (toHex(key.publicKey.root) !== v.pqRoot) throw new RuleError('wrongWords');
-  const intent = cancelIntent(v.id, destKeyHash);
-  const sig = xmssSign(key, v.pqNextLeaf, intent);
-  const pk = { root: fromHex(v.pqRoot), seed: fromHex(v.pqSeed), height: v.pqHeight };
-  if (sig.leaf !== v.pqNextLeaf || !xmssVerify(pk, intent, sig)) throw new RuleError('badSig');
+// ---- guardian council -------------------------------------------------------------
+
+function signAs(v: VaultState, index: number, phrase: string, msg: Uint8Array): PqProof {
+  const g = v.guardians[index];
+  if (!g) throw new RuleError('noGuardian');
+  const key = guardianKey(phrase, 0, g.height);
+  if (toHex(key.publicKey.root) !== g.root) throw new RuleError('wrongWords');
+  const sig = xmssSign(key, g.nextLeaf, msg);
+  const pk = { root: fromHex(g.root), seed: fromHex(g.seed), height: g.height };
+  if (sig.leaf !== g.nextLeaf || !xmssVerify(pk, msg, sig)) throw new RuleError('badSig');
+  return { leaf: sig.leaf, intentHex: toHex(msg), root: g.root, seed: g.seed, height: g.height, signature: signatureToJson(sig), guardian: g.name };
+}
+
+/** council.ak `approve`: >= threshold distinct guardians, every signer's leaf advances. */
+function approve(v: VaultState, msg: Uint8Array, signers: { index: number; phrase: string }[]): { proofs: PqProof[]; guardians: GuardianState[] } {
+  const uniq = [...new Map(signers.map((s) => [s.index, s])).values()].sort((a, b) => a.index - b.index);
+  if (uniq.length < v.guardianThreshold || v.guardianThreshold === 0) throw new RuleError('needMore');
+  const proofs = uniq.map((s) => signAs(v, s.index, s.phrase, msg));
+  const used = new Set(uniq.map((s) => s.index));
+  return { proofs, guardians: v.guardians.map((g, i) => (used.has(i) ? { ...g, nextLeaf: g.nextLeaf + 1 } : g)) };
+}
+
+export function guardianCancel(l: Ledger, v: VaultState, signers: { index: number; phrase: string }[], destKeyHash = '11'.repeat(28)): { ledger: Ledger; returned: bigint } {
+  if (v.guardians.length === 0) throw new RuleError('irrevocable');
+  const { proofs, guardians } = approve(v, cancelIntent(v.id, destKeyHash), signers);
   const now = nowMs(l);
   const vested = vestedAt(schedule(v), now);
   const unvested = v.total - vested;
   const closing = vested <= v.released;
   const returned = closing ? v.locked : unvested;
-  const proof: PqProof = { leaf: sig.leaf, intentHex: toHex(intent), root: v.pqRoot, seed: v.pqSeed, height: v.pqHeight, signature: signatureToJson(sig) };
   const nv: VaultState = {
     ...v,
     total: closing ? v.total : vested,
     locked: closing ? 0n : v.locked - unvested,
     closed: closing,
-    pqNextLeaf: v.pqNextLeaf + 1,
-    history: [...v.history, { kind: 'cancelled', atMs: Number(now), amount: returned, txHash: txHash(['cancel', v.id, now]), pq: proof }],
+    guardians,
+    history: [...v.history, { kind: 'cancelled', atMs: Number(now), amount: returned, txHash: txHash(['cancel', v.id, now]), pq: proofs }],
   };
-  return { ledger: replace(l, nv), returned, proof };
+  return { ledger: replace(l, nv), returned };
+}
+
+/** Social recovery: the council installs fresh words for guardian `index`. */
+export function recoverGuardian(l: Ledger, v: VaultState, index: number, signers: { index: number; phrase: string }[]): { ledger: Ledger; newPhrase: string } {
+  const g = v.guardians[index];
+  if (!g) throw new RuleError('noGuardian');
+  const newPhrase = newRecoveryPhrase();
+  const next = guardianOf(g.name, newPhrase, g.height);
+  const { proofs, guardians } = approve(v, replaceIntent(v.id, index, next.root, next.seed, next.height), signers);
+  const nv: VaultState = {
+    ...v,
+    guardians: guardians.map((x, i) => (i === index ? next : x)),
+    history: [...v.history, { kind: 'recovered', atMs: Number(nowMs(l)), txHash: txHash(['recover', v.id, index]), pq: proofs }],
+  };
+  return { ledger: replace(l, nv), newPhrase };
 }
 
 export function verifyProof(p: PqProof): boolean {
   return xmssVerify({ root: fromHex(p.root), seed: fromHex(p.seed), height: p.height }, fromHex(p.intentHex), signatureFromJson(p.signature));
 }
 
-export function rotateGuardian(l: Ledger, v: VaultState, phrase: string, generation: number): Ledger {
-  const cur = guardianKey(phrase, 0, v.pqHeight);
-  const next = guardianKey(phrase, generation, PQ_HEIGHT);
-  const intent = rotateIntent(v.id, next.publicKey.root, next.publicKey.seed, PQ_HEIGHT);
-  const sig = xmssSign(cur, v.pqNextLeaf, intent);
-  if (!xmssVerify(cur.publicKey, intent, sig)) throw new RuleError('badSig');
-  const proof: PqProof = { leaf: sig.leaf, intentHex: toHex(intent), root: v.pqRoot, seed: v.pqSeed, height: v.pqHeight, signature: signatureToJson(sig) };
-  const nv: VaultState = {
-    ...v,
-    pqRoot: toHex(next.publicKey.root),
-    pqSeed: toHex(next.publicKey.seed),
-    pqHeight: PQ_HEIGHT,
-    pqNextLeaf: 0,
-    history: [...v.history, { kind: 'rotated', atMs: Number(nowMs(l)), txHash: txHash(['rotate', v.id]), pq: proof }],
-  };
-  return replace(l, nv);
+// ---- donor drip pool ----------------------------------------------------------------
+
+export function donate(l: Ledger, from: string, amount: bigint): Ledger {
+  if (amount <= 0n) throw new RuleError('invalid');
+  return { ...l, pool: { ...l.pool, balance: l.pool.balance + amount, donations: [...l.pool.donations, { from, amount, atMs: Number(nowMs(l)) }] } };
 }
 
-export { claimable, vestedAt, eligibilityMessage };
+export function setPoolRate(l: Ledger, perPeriod: bigint): Ledger {
+  return { ...l, pool: { ...l.pool, perPeriod } };
+}
+
+export function enroll(l: Ledger, vaultId: string): Ledger {
+  if (l.pool.members.some((m) => m.vaultId === vaultId)) throw new RuleError('already');
+  return { ...l, pool: { ...l.pool, members: [...l.pool.members, { vaultId, paid: 0n, joinedMs: nowMs(l) }] } };
+}
+
+/** fund.ak `Drip` for every member: pays only what has accrued since joining. */
+export function runDrips(l: Ledger): { ledger: Ledger; paid: bigint; count: number } {
+  let ledger = l;
+  let paid = 0n;
+  let count = 0;
+  for (const m of l.pool.members) {
+    const v = ledger.vaults.find((x) => x.id === m.vaultId);
+    if (!v || v.closed) continue;
+    const current = ledger.pool.members.find((x) => x.vaultId === m.vaultId)!;
+    const amount = dripAmount(ledger.pool.balance, ledger.pool.perPeriod, ledger.pool.periodMs, current, nowMs(ledger));
+    if (amount <= 0n) continue;
+    ledger = topUp(ledger, v, amount, 'drip');
+    ledger = {
+      ...ledger,
+      pool: { ...ledger.pool, balance: ledger.pool.balance - amount, members: ledger.pool.members.map((x) => (x.vaultId === m.vaultId ? { ...x, paid: x.paid + amount } : x)) },
+    };
+    paid += amount;
+    count++;
+  }
+  return { ledger, paid, count };
+}
+
+export { claimable, vestedAt, eligibilityMessage, MONTH };

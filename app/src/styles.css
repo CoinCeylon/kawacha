@@ -74,3 +74,12 @@ input, textarea { font: inherit; padding: 14px; border-radius: 12px; border: 2px
 .time-travel label { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .time-travel input { width: 180px; padding: 0; }
 @media (max-width: 480px) { .time-travel { font-size: .8rem; gap: 4px; } }
 .mt { margin-top: 20px; }
+.helper-box { border: 1px dashed var(--line); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.mini-words { font-family: ui-monospace, monospace; background: var(--accent-soft); border-radius: 10px; padding: 10px; font-size: .9rem; word-spacing: 6px; }
+.grow-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; margin: 8px 0; color: var(--text); }
+.agree-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; } .agree-list .hint { width: 100%; margin: 0; }
+.letter { background: var(--accent-soft); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; } .stat-row > div { display: flex; flex-direction: column; gap: 4px; }
+.student-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; } .inline-form .field { flex: 1 1 160px; margin: 6px 0; }
+h3 { font-size: 1.1rem; margin: 6px 0; }

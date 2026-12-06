@@ -21,6 +21,9 @@ curl -fsSL -o compactc.zip "https://github.com/midnightntwrk/compact/releases/do
 mkdir -p compactc && (cd compactc && unzip -qo ../compactc.zip)
 # The compactc launcher locates its siblings via its own directory, so wrap it (a symlink would break that).
 printf '#!/usr/bin/env bash\nexec "%s/compactc/compactc" "$@"\n' "$PWD" > bin/compactc && chmod +x bin/compactc
+cd ..
+bash scripts/vendor-aiken-deps.sh
+cd tools
 echo "✓ installed. Run: export PATH=\"$PWD/bin:\$PATH\""
 bin/aiken --version
 bin/compactc --version

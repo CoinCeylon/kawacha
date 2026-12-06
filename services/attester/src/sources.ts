@@ -1,42 +1,49 @@
 /**
- * Where an attester learns that a Midnight eligibility record exists.
+ * Where an attester learns that a Midnight eligibility record exists, and
+ * where it reads a vault's beneficiary tag.
  *
- *  - FileSource:     a JSON list of record hashes (local demo / tests)
- *  - IndexerSource:  the Midnight indexer GraphQL API (Preview / Preprod)
- *
- * The attester NEVER sees private data: it only checks that the public
- * record H(vaultId, beneficiaryTag, period) is a member of the contract's
- * `eligibility` set — the zero-knowledge proof already convinced Midnight.
+ * v2 (rotating pseudonyms): the public record is H(tag, period, nym). The
+ * student privately hands the attester this month's `nym`; the attester
+ * reads the vault's `tag` from CARDANO (never from the claimant, who could
+ * lie) and checks the record is in the Midnight `eligibility` set. Outsiders
+ * cannot compute records, and months cannot be linked to each other.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { pureCircuits, ledger } from '@kawacha/midnight/managed/kawacha_eligibility/contract/index.js';
 import { fromHex, toHex } from '@kawacha/core';
+import { vaultDatumFromJson } from '@kawacha/offchain';
+import { deserializeDatum } from '@meshsdk/core';
 
-export interface EligibilitySource {
-  isEligible(vaultId: string, tag: string, period: bigint): Promise<boolean>;
+export function recordFor(tag: string, period: bigint, nym: string): string {
+  return toHex(pureCircuits.eligibilityRecord(fromHex(tag), period, fromHex(nym)));
 }
 
-export function recordFor(vaultId: string, tag: string, period: bigint): string {
-  return toHex(pureCircuits.eligibilityRecord(fromHex(vaultId), fromHex(tag), period));
+export interface EligibilitySource {
+  hasRecord(record: string): Promise<boolean>;
+}
+
+export interface VaultInfo {
+  vaultId: string;
+  tag: string;
+}
+
+export interface VaultSource {
+  /** `ref` is "txHash#index" of the vault UTxO */
+  lookup(ref: string): Promise<VaultInfo>;
 }
 
 export class FileSource implements EligibilitySource {
   constructor(private path: string) {}
-  async isEligible(vaultId: string, tag: string, period: bigint): Promise<boolean> {
+  async hasRecord(record: string): Promise<boolean> {
     if (!existsSync(this.path)) return false;
-    const records: string[] = JSON.parse(readFileSync(this.path, 'utf8'));
-    return records.includes(recordFor(vaultId, tag, period));
+    return (JSON.parse(readFileSync(this.path, 'utf8')) as string[]).includes(record);
   }
 }
 
-/**
- * Reads the contract's public state from a Midnight indexer
- * (local/preview: /api/v4/graphql). The returned state is decoded with the
- * generated `ledger()` so the attester checks exactly what the contract holds.
- */
+/** Reads the contract's public state from a Midnight indexer (/api/v4/graphql). */
 export class IndexerSource implements EligibilitySource {
   constructor(private indexerUrl: string, private contractAddress: string) {}
-  async isEligible(vaultId: string, tag: string, period: bigint): Promise<boolean> {
+  async hasRecord(record: string): Promise<boolean> {
     const query = `query ($address: HexEncoded!) { contractAction(address: $address) { state } }`;
     const res = await fetch(this.indexerUrl, {
       method: 'POST',
@@ -47,10 +54,45 @@ export class IndexerSource implements EligibilitySource {
     const body = (await res.json()) as { data?: { contractAction?: { state?: string } } };
     const stateHex = body.data?.contractAction?.state;
     if (!stateHex) return false;
-    const runtime = await import('@midnight-ntwrk/compact-runtime');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rt = runtime as any;
+    const rt = (await import('@midnight-ntwrk/compact-runtime')) as any;
     const state = rt.ContractState.deserialize(fromHex(stateHex));
-    return ledger(state.data).eligibility.member(fromHex(recordFor(vaultId, tag, period)));
+    return ledger(state.data).eligibility.member(fromHex(record));
+  }
+}
+
+/** Static vault → tag map (local demo and tests). */
+export class StaticVaults implements VaultSource {
+  constructor(private map: Record<string, VaultInfo>) {}
+  async lookup(ref: string): Promise<VaultInfo> {
+    const v = this.map[ref];
+    if (!v) throw new Error('unknown vault');
+    return v;
+  }
+}
+
+/**
+ * Reads the vault datum straight from Cardano via Blockfrost and checks the
+ * UTxO really sits at the Kawacha vault script.
+ */
+export class BlockfrostVaults implements VaultSource {
+  constructor(
+    private projectId: string,
+    private vaultHash: string,
+    private base = 'https://cardano-preprod.blockfrost.io/api/v0',
+    private fetchFn: typeof fetch = fetch,
+  ) {}
+  async lookup(ref: string): Promise<VaultInfo> {
+    const [hash, idx] = ref.split('#');
+    if (!hash || !/^[0-9a-f]{64}$/.test(hash)) throw new Error('bad vault ref');
+    const res = await this.fetchFn(`${this.base}/txs/${hash}/utxos`, { headers: { project_id: this.projectId } });
+    if (!res.ok) throw new Error(`blockfrost HTTP ${res.status}`);
+    const body = (await res.json()) as { outputs: { output_index: number; address: string; inline_datum: string | null }[] };
+    const out = body.outputs.find((o) => o.output_index === Number(idx ?? 0));
+    if (!out?.inline_datum) throw new Error('vault output not found');
+    const { deserializeAddress } = await import('@meshsdk/core');
+    if (deserializeAddress(out.address).scriptHash !== this.vaultHash) throw new Error('not a Kawacha vault');
+    const d = vaultDatumFromJson(deserializeDatum(out.inline_datum));
+    return { vaultId: d.vaultId, tag: d.beneficiaryTag };
   }
 }

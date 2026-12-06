@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { claimable, nextReleaseMs } from '@kawacha/core';
+import { claimable, nextReleaseMs, periodIndex } from '@kawacha/core';
 import { useApp } from '../lib/context';
 import { fmt } from '../lib/i18n';
-import { money, date } from '../lib/format';
-import { claim, proveStudying, isProved, save, schedule, nowMs, RuleError, DEMO_ATTESTER_NAMES } from '../lib/sim';
+import { money, date, short } from '../lib/format';
+import { claim, proveStudying, isProved, openStudentLetter, save, schedule, nowMs, RuleError, DEMO_ATTESTER_NAMES, DEMO_INSTITUTION } from '../lib/sim';
 import { Card, Details } from './ui';
 
 export function Receive() {
@@ -19,16 +19,48 @@ export function Receive() {
       {open.map((v) => {
         const ready = claimable(schedule(v), v.released, now);
         const next = nextReleaseMs(schedule(v), now);
-        const needsProof = v.threshold > 0 && !isProved(ledger, v);
-        const say = (s: string) => setMsg({ ...msg, [v.id]: s });
+        const gated = v.threshold > 0;
+        const needsLetter = gated && !v.letterOpened;
+        const needsProof = gated && !needsLetter && !isProved(ledger, v);
+        const say = (s: string) => setMsg((old) => ({ ...old, [v.id]: s }));
+        const period = periodIndex(v, now).toString();
+        const codes = v.history.filter((e) => e.kind === 'proved' && e.nym);
+        const thisMonth = codes.find((e) => e.period === period);
         return (
           <Card key={v.id} className="vault">
             <h2>🎓 {v.name}</h2>
-            {ready > 0n ? <p className="ready big-line">💰 {fmt(t.readyNow, { amount: money(ready, price, t).main })}</p> : <p>{fmt(t.nothing, { date: next ? date(next, lang) : '—' })}</p>}
-            {ready > 0n && needsProof && (
-              <button className="primary wide" onClick={() => { const r = proveStudying(ledger, v); setLedger(r.ledger); save(r.ledger); say(t.proved); }}>🕶️ {t.proveStudy}</button>
+            {ready > 0n ? (
+              <p className="ready big-line">💰 {fmt(t.readyNow, { amount: money(ready, price, t).main })}</p>
+            ) : (
+              <p>{fmt(t.nothing, { date: next ? date(next, lang) : '—' })}</p>
             )}
-            {ready > 0n && !needsProof && (
+
+            {gated && needsLetter && (
+              v.letter ? (
+                <div className="letter">
+                  <p className="big-line">{fmt(t.letterWaiting, { from: v.letter.header.from })}</p>
+                  <button className="primary wide" onClick={() => {
+                    try {
+                      const r = openStudentLetter(ledger, v);
+                      setLedger(r.ledger);
+                      save(r.ledger);
+                      say(r.genuine ? fmt(t.letterOk, { from: DEMO_INSTITUTION }) : '❌');
+                    } catch (e) {
+                      say(String(e instanceof Error ? e.message : e));
+                    }
+                  }}>✉️ {t.openLetter}</button>
+                </div>
+              ) : (
+                <p className="hint">⏳ {t.needLetter}</p>
+              )
+            )}
+
+            {ready > 0n && needsProof && (
+              <button className="primary wide" onClick={() => { const r = proveStudying(ledger, v); setLedger(r.ledger); save(r.ledger); say(t.proved); }}>
+                🕶️ {t.proveStudy}
+              </button>
+            )}
+            {ready > 0n && !needsLetter && !needsProof && (
               <button className="primary wide" onClick={() => {
                 try {
                   const r = claim(ledger, v);
@@ -40,13 +72,16 @@ export function Receive() {
                 }
               }}>💸 {t.getMoney}</button>
             )}
+            {thisMonth?.nym && <p className="hint">🔄 {fmt(t.monthCode, { code: short(thisMonth.nym, 4) })}</p>}
             {msg[v.id] && <p className="note">{msg[v.id]}</p>}
-            {v.threshold > 0 && (
+
+            {gated && (
               <Details summary={t.howItWorks}>
-                <p><b>Private (stays on the student’s phone):</b> name, student ID, university, family income band, the credential itself (signed by the university with ML-DSA-87 / Dilithium 5).</p>
-                <p><b>Public (on Midnight):</b> one hash — “vault <code>{v.id.slice(0, 8)}…</code> is eligible for month {now >= v.startMs ? String((now - v.startMs) / v.periodMs) : '0'}”.</p>
-                <p><b>Bridge to Cardano:</b> {v.threshold} of {v.attesters.length} independent attesters ({DEMO_ATTESTER_NAMES.join(', ')}) see that public hash and sign it with Ed25519. The Cardano contract checks their signatures before releasing money.</p>
-                <p className="muted">Practice mode simulates the Midnight proof. The real zero-knowledge circuit is in contracts/midnight and is tested with the Compact runtime.</p>
+                <p><b>1 · Sealed letter (ML-KEM-1024 + AES-256-GCM).</b> The university sends the credential encrypted to a key made from the student’s 12 words. Even a recording of the letter can’t be opened later by a quantum computer. Inside, the credential is signed with ML-DSA-87 (Dilithium 5) so the student knows it is genuine.</p>
+                <p><b>2 · Private proof (Midnight).</b> Stays on the phone: name, ID, university, income band, credential, and even which vault. Public: one hash per month, H(tag, month, private code).</p>
+                <p><b>3 · New private code every month.</b> Nobody can compute the hash from public data or link one month to the next{codes.length > 1 && <> — this student’s codes so far: {codes.map((e) => <code key={e.period}>{short(e.nym!, 3)} </code>)}</>}.</p>
+                <p><b>4 · Bridge to Cardano.</b> {v.threshold} of {v.attesters.length} independent attesters ({DEMO_ATTESTER_NAMES.join(', ')}) receive the private code from the student, read the vault’s tag from Cardano, find the hash on Midnight and sign. The Cardano contract checks their signatures before releasing money.</p>
+                <p className="muted">Practice mode simulates the Midnight network. The real circuit is in contracts/midnight and is tested with the Compact runtime.</p>
               </Details>
             )}
           </Card>

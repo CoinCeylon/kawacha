@@ -21,6 +21,7 @@ export type Witnesses<PS> = {
                                                      goes_left: boolean
                                                    }[]
                                            }];
+  targetVault(context: __compactRuntime.WitnessContext<Ledger, PS>): [PS, Uint8Array];
 }
 
 export type ImpureCircuits<PS> = {
@@ -33,7 +34,6 @@ export type ImpureCircuits<PS> = {
             subject_0: Uint8Array,
             purpose_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   proveEligibility(context: __compactRuntime.CircuitContext<PS>,
-                   vaultId_0: Uint8Array,
                    period_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
@@ -47,7 +47,6 @@ export type ProvableCircuits<PS> = {
             subject_0: Uint8Array,
             purpose_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   proveEligibility(context: __compactRuntime.CircuitContext<PS>,
-                   vaultId_0: Uint8Array,
                    period_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
@@ -56,7 +55,8 @@ export type PureCircuits = {
   issuerKey(sk_0: Uint8Array): Uint8Array;
   credentialLeaf(holder_0: Uint8Array, c_0: Credential): Uint8Array;
   beneficiaryTag(holder_0: Uint8Array, vaultId_0: Uint8Array): Uint8Array;
-  eligibilityRecord(vaultId_0: Uint8Array, tag_0: Uint8Array, period_0: bigint): Uint8Array;
+  monthlyPseudonym(sk_0: Uint8Array, tag_0: Uint8Array, period_0: bigint): Uint8Array;
+  eligibilityRecord(tag_0: Uint8Array, period_0: bigint, nym_0: Uint8Array): Uint8Array;
 }
 
 export type Circuits<PS> = {
@@ -69,7 +69,6 @@ export type Circuits<PS> = {
             subject_0: Uint8Array,
             purpose_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   proveEligibility(context: __compactRuntime.CircuitContext<PS>,
-                   vaultId_0: Uint8Array,
                    period_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   holderKey(context: __compactRuntime.CircuitContext<PS>, sk_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
   issuerKey(context: __compactRuntime.CircuitContext<PS>, sk_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
@@ -79,10 +78,14 @@ export type Circuits<PS> = {
   beneficiaryTag(context: __compactRuntime.CircuitContext<PS>,
                  holder_0: Uint8Array,
                  vaultId_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
+  monthlyPseudonym(context: __compactRuntime.CircuitContext<PS>,
+                   sk_0: Uint8Array,
+                   tag_0: Uint8Array,
+                   period_0: bigint): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
   eligibilityRecord(context: __compactRuntime.CircuitContext<PS>,
-                    vaultId_0: Uint8Array,
                     tag_0: Uint8Array,
-                    period_0: bigint): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
+                    period_0: bigint,
+                    nym_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
 }
 
 export type Ledger = {

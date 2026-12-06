@@ -12,13 +12,15 @@
 |---|---|---|
 | Scholarship programme | Per-disbursement fee (e.g. 0.5% of the stipend, capped) or annual SaaS licence | Removes manual monthly eligibility checks, gives donors a public audit trail, cuts fraud and late payments |
 | Donors / CSR budgets | Nothing extra — they fund the vault | Every rupee traceable on Cardano; quarterly impact report generated from chain data |
-| Families | Small creation fee (one-time, e.g. Rs. 500) | Cheaper and more flexible than a fixed-term product; nobody can raid the savings |
+| Families | Small creation fee (one-time, e.g. Rs. 500) | Cheaper and more flexible than a fixed-term product; nobody can raid the savings; the savings **earn ~2.5%/yr staking** while they wait; lost words are **recoverable** through trusted helpers |
+| Alumni associations, CSR budgets | Fund the **drip pool** | One donation feeds every enrolled student month by month, with a public runway ("enough for 9 more months") |
 | Attesters (universities) | Run a node; earn a small per-attestation fee | Replaces paper verification letters they already issue |
 
 Cardano fees are paid in tiny ADA amounts (a claim is ~0.3–0.6 ADA); Midnight fees are paid in DUST, which applications can sponsor so students never need tokens. **No token of our own** — nothing to speculate on.
 
 ## Why it is still running in a year
 
+- **The product earns its own keep for users:** staking rewards (~2.5%/yr) usually exceed Cardano transaction costs for monthly claims, so a vault is cheaper to hold than it costs to use.
 - **Open source (Apache-2.0)** and **non-custodial**: vaults keep working even if our team disappears — the contracts and the CLI are all anyone needs.
 - **Pilot path:** one faculty bursary scheme (≈50 students) for a semester → university-wide → alumni and NGO programmes. The first pilot needs no change to university systems: the registry signs credentials with our issuer tool.
 - **Funding:** Project Catalyst proposal for the audit and mainnet launch; per-disbursement fees cover hosting the attester and the app.

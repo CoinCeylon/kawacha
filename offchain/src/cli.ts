@@ -3,11 +3,14 @@
  *
  *   cp .env.example .env   # BLOCKFROST_PROJECT_ID, WALLET_MNEMONIC (TEST wallet only!)
  *   npm run cli -w offchain -- address
- *   npm run cli -w offchain -- create --beneficiary addr_test1... --ada 30 --monthly 10 --phrase "<12 words>"
+ *   npm run cli -w offchain -- create --beneficiary addr_test1... --ada 30 --monthly 10 \
+ *        --phrase "<12 words>" [--helper "<12 words>"]... [--threshold 2] [--pool pool1...]
  *   npm run cli -w offchain -- status <vaultTxHash#index>
  *   npm run cli -w offchain -- claim <vaultTxHash#index> [--attest http://localhost:8787]
  *   npm run cli -w offchain -- topup <vaultTxHash#index> --ada 5
- *   npm run cli -w offchain -- cancel <vaultTxHash#index> --phrase "<12 words>" --to addr_test1...
+ *   npm run cli -w offchain -- cancel <vaultTxHash#index> --phrase "<12 words>" [--helper "<12 words>"] --to addr_test1...
+ *   npm run cli -w offchain -- compound <vaultTxHash#index> --rewards-lovelace 1250000
+ *   npm run cli -w offchain -- delegate <vaultTxHash#index> --pool pool1...
  *
  * Never commit a mnemonic. Use a throw-away Preprod wallet funded from the faucet.
  */
@@ -15,7 +18,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { BlockfrostProvider, MeshWallet, deserializeDatum, type UTxO } from '@meshsdk/core';
 import { guardianKey, toHex } from '@kawacha/pq';
 import { formatAda, parseAda, MONTH_MS, claimable, periodIndex, type Attestation } from '@kawacha/core';
-import { buildCreateVault, buildClaim, buildTopUp, buildGuardianCancel, vaultDatumFromJson, vaultScript, type Ctx, type Blueprint } from './index.js';
+import { buildCreateVault, buildClaim, buildTopUp, buildCouncilCancel, buildCompound, buildDelegate, guardianFromKey, vaultDatumFromJson, vaultScript, type Ctx, type Blueprint } from './index.js';
 
 function loadEnv() {
   const p = new URL('../../.env', import.meta.url);
@@ -29,6 +32,10 @@ function loadEnv() {
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : undefined;
+}
+
+function args(name: string): string[] {
+  return process.argv.flatMap((a, i) => (a === `--${name}` && process.argv[i + 1] ? [process.argv[i + 1]!] : []));
 }
 
 async function main() {
@@ -65,8 +72,8 @@ async function main() {
       console.log(`wallet: ${changeAddress}\nvault script: ${vault.address}`);
       break;
     case 'create': {
-      const phrase = arg('phrase');
-      const g = phrase ? guardianKey(phrase, 0, 8) : undefined;
+      const phrases = [...args('phrase'), ...args('helper')];
+      const council = phrases.map((p) => guardianFromKey(guardianKey(p, 0, 8)));
       const r = await buildCreateVault(ctx, {
         beneficiaryAddress: arg('beneficiary') ?? changeAddress,
         total: parseAda(arg('ada') ?? '30'),
@@ -74,9 +81,11 @@ async function main() {
         startMs: BigInt(Date.now()),
         periodMs: BigInt(arg('period-ms') ?? MONTH_MS.toString()),
         mode: arg('stream') ? 1 : 0,
-        guardian: g ? { root: toHex(g.publicKey.root), seed: toHex(g.publicKey.seed), height: 8 } : undefined,
+        guardians: council,
+        guardianThreshold: Number(arg('threshold') ?? Math.min(2, council.length)),
+        stakePool: arg('pool'),
       });
-      console.log(`vault id: ${r.vaultId}\nreceipt policy: ${r.policyId}`);
+      console.log(`vault id: ${r.vaultId}\nreceipt policy: ${r.policyId}\nvault address: ${r.address}\nstaking (auto-stake): ${r.rewardAddress}`);
       await send(r.tx);
       break;
     }
@@ -94,7 +103,9 @@ async function main() {
       if (d.threshold > 0) {
         const url = arg('attest') ?? 'http://localhost:8787';
         const period = periodIndex(d, BigInt(Date.now()) - 60_000n);
-        const res = await fetch(`${url}/attest?vault=${d.vaultId}&tag=${d.beneficiaryTag}&period=${period}`);
+        const nym = arg('nym');
+        if (!nym) throw new Error('--nym <monthly pseudonym hex> required (the app computes it after the Midnight proof)');
+        const res = await fetch(`${url}/attest?vaultRef=${encodeURIComponent(process.argv[3]!)}&period=${period}&nym=${nym}`);
         atts = ((await res.json()) as { attestations: Attestation[] }).attestations;
       }
       const r = await buildClaim(ctx, utxo, d, receipt, atts);
@@ -109,14 +120,31 @@ async function main() {
     }
     case 'cancel': {
       const { utxo, d } = await loadVault(process.argv[3]!);
-      const phrase = arg('phrase');
-      if (!phrase) throw new Error('--phrase "<12 recovery words>" required');
-      const g = guardianKey(phrase, 0, d.pqHeight);
-      await send(await buildGuardianCancel(ctx, utxo, d, g, arg('to') ?? changeAddress));
+      const phrases = [...args('phrase'), ...args('helper')];
+      if (phrases.length === 0) throw new Error('--phrase "<12 recovery words>" required (plus --helper for each extra guardian)');
+      const signers = phrases.map((p) => {
+        const key = guardianKey(p, 0, 8);
+        const index = d.guardians.findIndex((g) => g.root === toHex(key.publicKey.root));
+        if (index < 0) throw new Error('a phrase does not belong to this vault’s council');
+        return { index, key };
+      });
+      await send(await buildCouncilCancel(ctx, utxo, d, signers, arg('to') ?? changeAddress));
+      break;
+    }
+    case 'compound': {
+      const { utxo, d } = await loadVault(process.argv[3]!);
+      await send(await buildCompound(ctx, utxo, d, BigInt(arg('rewards-lovelace') ?? '0')));
+      break;
+    }
+    case 'delegate': {
+      const { d } = await loadVault(process.argv[3]!);
+      const receipt = walletUtxos.find((u) => u.output.amount.some((a) => a.unit === d.receiptPolicy + d.vaultId));
+      if (!receipt) throw new Error('this wallet does not hold the vault receipt NFT');
+      await send(await buildDelegate(ctx, d, receipt, arg('pool') ?? ''));
       break;
     }
     default:
-      console.log('commands: address | create | status | claim | topup | cancel   (see header of offchain/src/cli.ts)');
+      console.log('commands: address | create | status | claim | topup | cancel | compound | delegate   (see header of offchain/src/cli.ts)');
   }
 }
 

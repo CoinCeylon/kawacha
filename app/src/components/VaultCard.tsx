@@ -3,40 +3,85 @@ import { nextReleaseMs, claimable, vestedAt, parseAda } from '@kawacha/core';
 import { useApp } from '../lib/context';
 import { fmt } from '../lib/i18n';
 import { money, date, short } from '../lib/format';
-import { guardianCancel, topUp, save, schedule, nowMs, verifyProof, RuleError, type VaultState } from '../lib/sim';
-import { Card, Money, Progress, Details, StatusPill } from './ui';
+import {
+  guardianCancel, recoverGuardian, compoundGrowth, pendingGrowth, topUp, save, schedule, nowMs, verifyProof,
+  RuleError, DEMO_POOL, type VaultState,
+} from '../lib/sim';
+import { Card, Money, Progress, Details } from './ui';
 import { ProofViewer } from './ProofViewer';
+
+type Mode = 'idle' | 'stop' | 'add' | 'recover';
 
 export function VaultCard({ v }: { v: VaultState }) {
   const { t, lang, ledger, setLedger, price } = useApp();
-  const [mode, setMode] = useState<'idle' | 'stop' | 'add'>('idle');
-  const [words, setWords] = useState('');
+  const [mode, setMode] = useState<Mode>('idle');
+  const [agreed, setAgreed] = useState<number[]>([]);
+  const [lost, setLost] = useState(0);
   const [add, setAdd] = useState('10');
   const [msg, setMsg] = useState('');
+  const [newWords, setNewWords] = useState<{ name: string; phrase: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const now = nowMs(ledger);
   const s = schedule(v);
   const vested = vestedAt(s, now);
   const ready = claimable(s, v.released, now);
   const next = nextReleaseMs(s, now);
+  const growth = pendingGrowth(ledger, v);
   const m = (x: bigint) => money(x, price, t);
-  const lastPq = [...v.history].reverse().find((e) => e.pq)?.pq;
+  const lastPq = [...v.history].reverse().find((e) => e.pq?.length)?.pq;
+  const inPool = ledger.pool.members.some((x) => x.vaultId === v.id);
+  const n = v.guardianThreshold;
+  const total = v.guardians.length;
 
-  const doStop = (phrase: string) => {
+  const run = (f: () => void) => {
     setBusy(true);
     setTimeout(() => {
       try {
-        const r = guardianCancel(ledger, v, phrase);
-        setLedger(r.ledger);
-        save(r.ledger);
-        setMsg(fmt(t.stopped, { amount: m(r.returned).main }));
-        setMode('idle');
+        f();
       } catch (e) {
-        setMsg(e instanceof RuleError && e.message === 'wrongWords' ? t.wrongWords : String(e instanceof Error ? e.message : e));
+        const code = e instanceof RuleError ? e.message : '';
+        setMsg(code === 'wrongWords' ? t.wrongWords : code === 'noGrowth' ? t.noGrowth : String(e instanceof Error ? e.message : e));
       }
       setBusy(false);
     }, 30);
   };
+
+  const signers = (indexes: number[]) => indexes.map((index) => ({ index, phrase: v.guardians[index]!.practicePhrase! }));
+
+  const doStop = () =>
+    run(() => {
+      const r = guardianCancel(ledger, v, signers(agreed));
+      setLedger(r.ledger);
+      save(r.ledger);
+      setMsg(fmt(t.stopped, { amount: m(r.returned).main }));
+      setMode('idle');
+      setAgreed([]);
+    });
+
+  const doRecover = () =>
+    run(() => {
+      const r = recoverGuardian(ledger, v, lost, signers(agreed));
+      setLedger(r.ledger);
+      save(r.ledger);
+      setNewWords({ name: v.guardians[lost]!.name, phrase: r.newPhrase });
+      setMode('idle');
+      setAgreed([]);
+    });
+
+  const AgreeList = ({ exclude }: { exclude?: number }) => (
+    <div className="agree-list">
+      <p className="hint">{fmt(t.needAgree, { n, total })}</p>
+      {v.guardians.map((g, i) =>
+        i === exclude ? null : agreed.includes(i) ? (
+          <span key={i} className="pill pill-safe">{fmt(t.agreed, { name: g.name })}</span>
+        ) : (
+          <button key={i} className="secondary" disabled={busy} onClick={() => setAgreed([...agreed, i])}>
+            ✍️ {fmt(t.agrees, { name: g.name })}
+          </button>
+        ),
+      )}
+    </div>
+  );
 
   return (
     <Card className="vault">
@@ -45,11 +90,11 @@ export function VaultCard({ v }: { v: VaultState }) {
           <h2>🎁 {v.name}</h2>
           <span className="muted">{v.relation}</span>
         </div>
-        <StatusPill confirmations={12} />
+        <span className="pill pill-safe">{v.closed ? t.allGiven : t.lockedSafe}</span>
       </div>
       <Progress value={v.released} max={v.total} />
       <p className="big-line">{fmt(t.given, { given: m(v.released).main, total: m(v.total).main })}</p>
-      {v.closed || vested >= v.total && ready === 0n ? (
+      {v.closed || (vested >= v.total && ready === 0n) ? (
         <p className="ok">{t.allGiven}</p>
       ) : (
         <>
@@ -57,12 +102,32 @@ export function VaultCard({ v }: { v: VaultState }) {
           {next && <p>📅 {fmt(t.nextGift, { date: date(next, lang) })}</p>}
         </>
       )}
+
+      {!v.closed && (
+        <div className="grow-box">
+          <span>{fmt(t.growing, { amount: m(growth + v.compounded).main })}</span>
+          {inPool && <span className="muted"> · 🏫 {fmt(t.supportedBy, { pool: ledger.pool.name })}</span>}
+          {growth > 0n && (
+            <button className="link" disabled={busy} onClick={() => run(() => { const r = compoundGrowth(ledger, v); setLedger(r.ledger); save(r.ledger); setMsg(fmt(t.grew, { amount: m(r.added).main })); })}>
+              {t.addGrowth}
+            </button>
+          )}
+        </div>
+      )}
+
       {msg && <p className="note">{msg}</p>}
+      {newWords && (
+        <div className="note">
+          <p>{fmt(t.recovered, { name: newWords.name })}</p>
+          <p className="mini-words">{newWords.phrase}</p>
+        </div>
+      )}
 
       {!v.closed && mode === 'idle' && (
         <div className="action-row">
           <button className="secondary" onClick={() => setMode('add')}>➕ {t.addMore}</button>
-          {v.pqHeight > 0 && <button className="danger" onClick={() => setMode('stop')}>✋ {t.stop}</button>}
+          {total > 0 && <button className="danger" onClick={() => { setAgreed([]); setMode('stop'); }}>✋ {t.stop}</button>}
+          {total > 1 && <button className="link" onClick={() => { setAgreed([]); setLost(0); setMode('recover'); }}>🔑 {t.lostWords}</button>}
         </div>
       )}
 
@@ -78,11 +143,27 @@ export function VaultCard({ v }: { v: VaultState }) {
 
       {mode === 'stop' && (
         <div className="inline-form">
-          <label className="field"><span>{t.typeWords}</span><textarea rows={3} value={words} onChange={(e) => setWords(e.target.value)} /></label>
+          <h3>{t.whoCanStop}</h3>
+          <AgreeList />
           <div className="action-row">
             <button className="secondary" onClick={() => setMode('idle')} disabled={busy}>{t.back}</button>
-            {v.practicePhrase && <button className="secondary" disabled={busy} onClick={() => doStop(v.practicePhrase!)}>{t.usePractice}</button>}
-            <button className="danger" disabled={busy || words.trim().split(/\s+/).length < 12} onClick={() => doStop(words)}>{t.confirmStop}</button>
+            <button className="danger" disabled={busy || agreed.length < n} onClick={doStop}>{busy ? '⏳' : t.confirmStop}</button>
+          </div>
+        </div>
+      )}
+
+      {mode === 'recover' && (
+        <div className="inline-form">
+          <div className="choice-row">
+            {v.guardians.map((g, i) => (
+              <button key={i} className={i === lost ? 'choice on' : 'choice'} onClick={() => { setLost(i); setAgreed([]); }}>{g.name}</button>
+            ))}
+          </div>
+          <p className="hint">{fmt(t.recoverHelp, { n })}</p>
+          <AgreeList exclude={lost} />
+          <div className="action-row">
+            <button className="secondary" onClick={() => setMode('idle')} disabled={busy}>{t.back}</button>
+            <button className="primary" disabled={busy || agreed.length < n} onClick={doRecover}>{busy ? '⏳' : t.getNewWords}</button>
           </div>
         </div>
       )}
@@ -93,18 +174,23 @@ export function VaultCard({ v }: { v: VaultState }) {
             <tr><th>Vault id (receipt NFT name)</th><td><code>{short(v.id, 10)}</code></td></tr>
             <tr><th>Locked in contract</th><td><Money {...m(v.locked)} /></td></tr>
             <tr><th>Schedule</th><td>{m(v.tranche).main} / month, {v.mode === 0 ? 'stepped' : 'stream'}; released {m(v.released).main}</td></tr>
-            <tr><th>Guardian key</th><td>{v.pqHeight > 0 ? <>XMSS root <code>{short(v.pqRoot)}</code>, height {v.pqHeight} ({2 ** v.pqHeight} quantum-safe signatures), next leaf <b>{v.pqNextLeaf}</b></> : 'none — irrevocable vault'}</td></tr>
-            <tr><th>Eligibility gate</th><td>{v.threshold > 0 ? `${v.threshold}-of-${v.attesters.length} attesters relay a Midnight zero-knowledge proof each month` : 'off'}</td></tr>
+            <tr><th>Guardian council</th><td>{total === 0 ? 'none — irrevocable vault' : <>{n}-of-{total} quantum-safe XMSS keys: {v.guardians.map((g, i) => <span key={i}><br />• {g.name}: root <code>{short(g.root, 6)}</code>, height {g.height} ({2 ** g.height} signatures), next leaf <b>{g.nextLeaf}</b></span>)}</>}</td></tr>
+            <tr><th>Auto-stake</th><td>Own staking credential, delegated to {DEMO_POOL}. Rewards can only flow back into this vault (stake.ak). Compounded so far: {m(v.compounded).main}</td></tr>
+            <tr><th>Eligibility gate</th><td>{v.threshold > 0 ? `${v.threshold}-of-${v.attesters.length} attesters relay a Midnight zero-knowledge proof made with a new private code every month` : 'off'}</td></tr>
             <tr><th>Midnight tag</th><td><code>{short(v.beneficiaryTag)}</code> (reveals nothing about the student)</td></tr>
           </tbody>
         </table>
         <h4>History (every action is a transaction)</h4>
         <ul className="history">
           {v.history.map((e, i) => (
-            <li key={i}><b>{e.kind}</b> {e.amount !== undefined && <>· {m(e.amount).main}</>} · {date(e.atMs, lang)} · <code>{short(e.txHash, 6)}</code>{e.pq && <> · {verifyProof(e.pq) ? '✅ quantum-safe signature re-verified' : '❌'}</>}</li>
+            <li key={i}>
+              <b>{e.kind}</b> {e.amount !== undefined && <>· {m(e.amount).main}</>} · {date(e.atMs, lang)} · <code>{short(e.txHash, 6)}</code>
+              {e.nym && <> · month code <code>{short(e.nym, 4)}</code></>}
+              {e.pq && <> · {e.pq.map((p) => p.guardian).join(' + ')}: {e.pq.every(verifyProof) ? '✅ quantum-safe signatures re-verified' : '❌'}</>}
+            </li>
           ))}
         </ul>
-        {lastPq && <ProofViewer proof={lastPq} />}
+        {lastPq?.[0] && <ProofViewer proof={lastPq[0]} />}
       </Details>
     </Card>
   );
