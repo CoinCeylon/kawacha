@@ -1,13 +1,14 @@
 /**
  * Live session on a real Cardano network (Preprod by default) through
- * Blockfrost + a Mesh wallet from a TEST mnemonic in .env.
+ * Koios (default, no key) or Blockfrost + a Mesh wallet from a TEST mnemonic in .env.
  */
 import { readFileSync, existsSync } from 'node:fs';
-import { BlockfrostProvider, MeshWallet, type UTxO } from '@meshsdk/core';
+import { MeshWallet, type UTxO } from '@meshsdk/core';
+import { makeProvider } from './provider.js';
 import type { Blueprint } from './blueprint.js';
 import type { Ctx } from './vault.js';
 import type { Chain } from './flows.js';
-import { NETWORKS, checkBlockfrostKey, parseNetwork, txLink, type Network } from './network.js';
+import { NETWORKS, parseNetwork, txLink, type Network } from './network.js';
 
 export function loadEnv(file = new URL('../../.env', import.meta.url)) {
   if (!existsSync(file)) return;
@@ -27,16 +28,15 @@ const lovelace = (u: UTxO) => BigInt(u.output.amount.find((a) => a.unit === 'lov
 export async function liveSession(log: (m: string) => void = console.log) {
   loadEnv();
   const network: Network = parseNetwork(process.env.KAWACHA_NETWORK, process.env);
-  const key = process.env.BLOCKFROST_PROJECT_ID;
   const mnemonic = process.env.WALLET_MNEMONIC;
-  if (!key || !mnemonic) throw new Error('set BLOCKFROST_PROJECT_ID and WALLET_MNEMONIC in .env (see .env.example) — TEST wallet only');
-  checkBlockfrostKey(network, key);
+  if (!mnemonic || mnemonic.includes('word1')) throw new Error('set WALLET_MNEMONIC in .env (see .env.example) — a TEST wallet only');
   const info = NETWORKS[network];
-  const provider = new BlockfrostProvider(key);
+  const prov = makeProvider(network, process.env, log);
+  const provider = prov.fetcher;
   const wallet = new MeshWallet({
     networkId: info.id,
     fetcher: provider,
-    submitter: provider,
+    submitter: prov.submitter,
     key: { type: 'mnemonic', words: mnemonic.trim().split(/\s+/) },
   });
   await wallet.init();
@@ -68,7 +68,7 @@ export async function liveSession(log: (m: string) => void = console.log) {
     if (collateral) return collateral;
     log('· creating a 5 ADA collateral output for script transactions');
     const { MeshTxBuilder } = await import('@meshsdk/core');
-    const tx = await new MeshTxBuilder({ fetcher: provider })
+    const tx = await new MeshTxBuilder({ fetcher: prov.fetcher })
       .txOut(address, [{ unit: 'lovelace', quantity: '5000000' }])
       .changeAddress(address)
       .selectUtxosFrom(await provider.fetchAddressUTxOs(address))
@@ -87,14 +87,14 @@ export async function liveSession(log: (m: string) => void = console.log) {
     );
     // Largest first: the first UTxO seeds the vault id.
     walletUtxos.sort((a, b) => (lovelace(b) > lovelace(a) ? 1 : -1));
-    return { blueprint, network, fetcher: provider, evaluator: provider, walletUtxos, changeAddress: address, collateral: col };
+    return { blueprint, network, fetcher: prov.fetcher, evaluator: prov.evaluator, walletUtxos, changeAddress: address, collateral: col };
   };
 
   const submit = async (tx: string, label: string) => {
     const signed = await wallet.signTx(tx, true);
     const hash = await wallet.submitTx(signed);
     await waitFor(hash, label);
-    await sleep(3000); // let Blockfrost's address index catch up
+    await sleep(3000); // let the provider's address index catch up
     return hash;
   };
 
@@ -105,10 +105,11 @@ export async function liveSession(log: (m: string) => void = console.log) {
     outputsOf: (h) => provider.fetchUTxOs(h),
     stakePool: async () => {
       if (process.env.KAWACHA_STAKE_POOL) return process.env.KAWACHA_STAKE_POOL;
-      const r = await fetch(`${info.blockfrostUrl}/pools?count=1&order=desc`, { headers: { project_id: key } });
-      const pools = (await r.json()) as string[];
-      if (!Array.isArray(pools) || !pools[0]) throw new Error('could not list stake pools — set KAWACHA_STAKE_POOL=pool1…');
-      return pools[0];
+      try {
+        return await prov.firstPool();
+      } catch {
+        throw new Error('could not list stake pools — set KAWACHA_STAKE_POOL=pool1… in .env');
+      }
     },
     rewards: async (rewardAddress) => {
       try {
@@ -120,5 +121,6 @@ export async function liveSession(log: (m: string) => void = console.log) {
     note: log,
   };
   const balance = async () => (await provider.fetchAddressUTxOs(address)).reduce((s, u) => s + lovelace(u), 0n);
+  log(`· chain data: ${prov.name}${prov.name === 'koios' && !process.env.KOIOS_TOKEN ? ' (public tier, no key)' : ''}`);
   return { network, info, provider, wallet, address, blueprint, ctx, submit, chain, balance, waitFor };
 }

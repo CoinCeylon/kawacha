@@ -46,11 +46,11 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 | Component | Tests | Highlights |
 |---|---|---|
 | `contracts/cardano` (Aiken v1.1.24, Plutus V3) | **83 passing** (81 unit + 2 property) | full-transaction tests for vault (council cancel, rotate, social recovery, claim, top-up), dollar vaults, auto-stake, drip pool (ADA + dollars), receipt policy and fair draw; 35+ attack scenarios rejected |
-| `offchain` (Mesh SDK 1.9.1 + Scalus emulator) | **12 passing** | **all 16 story transactions built and executed by a real Plutus VM**, size ≤ 16 KB and budgets checked; one-guardian stop and stranger's quantum key rejected *by the scripts*; datum round-trips; mainnet guard |
+| `offchain` (Mesh SDK 1.9.1 + Scalus emulator) | **13 passing** | **all 16 story transactions built and executed by a real Plutus VM**, size ≤ 16 KB and budgets checked; one-guardian stop and stranger's quantum key rejected *by the scripts*; datum round-trips; mainnet guard; Koios/Blockfrost provider selection |
 | `contracts/midnight` (Compact 0.36.1, language 0.28) | **10 passing** (real compiled circuits on `@midnight-ntwrk/compact-runtime` 0.21) | private eligibility, unlinkable monthly pseudonyms, someone else's vault rejected, over-income / expired term / stolen credential rejected, access log |
 | `packages/pq` | **20 passing** | WOTS, XMSS, vault-scoped key generations, ML-DSA-87 credentials, ML-KEM-1024 sealed letters (wrong reader, tampered body and forged sender all rejected) |
 | `packages/core` | **30 passing** | vesting, council intents, RANDAO beacon, fair draw, oracle, attesters, staking growth, drip math |
-| `services/attester` | **5 passing** | rotating-pseudonym checks, replay to another vault rejected, fake vault UTxO rejected, on-chain 2-of-3 |
+| `services/attester` | **6 passing** | rotating-pseudonym checks, replay to another vault rejected, fake vault UTxO rejected, on-chain 2-of-3 |
 | `app` | builds; both flows driven in headless Chromium, 0 console errors | dollar vault (default) + helpers 2-of-3 → dollar donor pool → sealed letter → private proof → claim → recovery → council stop; growing-ADA vault → compounding; ADA vault refused by the dollar pool |
 
 **Measured on the emulator (real Mesh transactions, Scalus VM; limits 10 × 10⁹ CPU, 14 × 10⁶ mem, 16 KB):**
@@ -65,7 +65,7 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 | Pool drip into a vault (2 scripts) | 9.9 KB | 0.29 × 10⁹ | 0.82 × 10⁶ |
 | Compound staking rewards (2 scripts) | 7.7 KB | 0.16 × 10⁹ | 0.48 × 10⁶ |
 
-Every transaction fits with the scripts inline — no reference-script deployment needed. **160 automated tests in total.**
+Every transaction fits with the scripts inline — no reference-script deployment needed. **162 automated tests in total.**
 
 **Live on Preprod:** `npm run demo:preprod` runs the same 16 transactions on Cardano Preprod and writes [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) with an explorer link for each.
 
@@ -97,10 +97,10 @@ npm run app:dev                      # or: pnpm --filter ./app dev   → http://
 
 **Windows PowerShell:** use folder filters (`--filter ./app`), not package names — PowerShell treats `@name` as a variable. If you must use a name, quote it: `pnpm --filter "@kawacha/app" dev`. The app runs natively on Windows; `scripts/*.sh` (compilers + full verify) need WSL2 or Git Bash.
 
-**Live on Cardano Preprod** (free Blockfrost key + a throw-away test wallet with ~150 test ADA):
+**Live on Cardano Preprod** (only a throw-away test wallet with ~150 test ADA; chain data comes from **Koios**, no API key):
 
 ```bash
-cp .env.example .env        # fill BLOCKFROST_PROJECT_ID (preprod…) and WALLET_MNEMONIC (TEST wallet)
+cp .env.example .env        # fill WALLET_MNEMONIC (a NEW Preprod test wallet) — nothing else needed
 npm run demo:preprod        # 16 real transactions, ~10 min; writes docs/DEPLOYMENTS.md with explorer links
 ```
 

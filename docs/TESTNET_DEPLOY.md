@@ -11,9 +11,12 @@ npm test -w offchain       # builds all 16 story transactions; Scalus runs every
 ## 1. One command on Preprod (recommended for the submission)
 
 1. **Wallet:** in Lace or Eternl, switch to **Preprod**, create a **new** wallet, and get ~150 test ADA from the [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). Most of it comes back; the run costs a few ADA in fees.
-2. **API key:** create a free **Preprod** project at [blockfrost.io](https://blockfrost.io). The key starts with `preprod`.
-3. `cp .env.example .env`, then fill `BLOCKFROST_PROJECT_ID` and `WALLET_MNEMONIC` with the test wallet's words. Never use a real wallet.
-4. `npm run demo:preprod` (pnpm: `pnpm --filter ./offchain demo:preprod`).
+2. **No API key needed.** Chain data comes from [Koios](https://koios.rest) (community-run, free public tier). Blockfrost closed new registrations and its Preprod API ends on 30 Dec 2026. Existing Blockfrost users can still set `KAWACHA_PROVIDER=blockfrost` and `BLOCKFROST_PROJECT_ID`.
+3. `cp .env.example .env`, then fill `WALLET_MNEMONIC` with the test wallet's words. Never use a real wallet.
+4. `npm run cli -w offchain -- address` prints the wallet address. Send faucet ADA there.
+5. `npm run demo:preprod` (pnpm: `cd offchain; pnpm demo:preprod`).
+
+Script evaluation uses the provider's node (Koios → Ogmios). If that endpoint is unavailable, the local **Scalus** Plutus VM evaluates instead (the same one CI uses). Either way, the Cardano node re-checks every script when the transaction is submitted.
 
 The script runs the same 16 transactions as the emulator test. A "month" lasts 1 minute so everything finishes in about 10 minutes:
 
@@ -60,7 +63,7 @@ npm run cli -w offchain -- pool-drip   <poolTx>#0 --vault <vaultTx>#0
 ### Attesters (eligibility gate)
 
 ```bash
-export KAWACHA_NETWORK=preprod BLOCKFROST_PROJECT_ID=preprod… VAULT_SCRIPT_HASH=<vault.vault.spend hash from plutus.json>
+export KAWACHA_NETWORK=preprod VAULT_SCRIPT_HASH=<vault.vault.spend hash from plutus.json>   # Koios, no key
 ATTESTER_INDEX=0 ATTESTER_SEED_HEX=<hex32> PORT=8787 COMMITTEE_URLS=http://localhost:8788 npm start -w services/attester
 ATTESTER_INDEX=1 ATTESTER_SEED_HEX=<hex32> PORT=8788 npm start -w services/attester
 ```
@@ -76,6 +79,6 @@ The attester reads each vault's tag from Cardano itself, so a claimant cannot li
 
 ## Honest status
 
-- **Cardano:** every builder is executed end-to-end on the Scalus emulator in CI. The live Preprod run needs the team's own Blockfrost key and test wallet (our build sandbox cannot reach Blockfrost). `docs/DEPLOYMENTS.md` holds the links once run.
+- **Cardano:** every builder is executed end-to-end on the Scalus emulator in CI. The live Preprod run needs only the team's own test wallet (our build sandbox cannot reach Koios or Blockfrost). `docs/DEPLOYMENTS.md` holds the links once run.
 - **Midnight:** the circuits compile and are tested with the Compact runtime. Deployment and the indexer adapter (`IndexerSource`) still need validating on Midnight Preview. Until then the live demo's attesters check eligibility locally.
 - **Mainnet:** deliberately disabled. Turning it on is a one-line config change after an audit (`KAWACHA_NETWORK=mainnet` plus the acknowledgement variable). USDM's mainnet policy id is built in.

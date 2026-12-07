@@ -36,5 +36,5 @@ expect list.length(guardians) == list.length(d.guardians)
 ## Rules of the road
 
 - Testnet only. `KAWACHA_NETWORK=mainnet` is refused unless `KAWACHA_ALLOW_MAINNET=I_UNDERSTAND_UNAUDITED_REAL_FUNDS` is set, and that should happen only after an external audit.
-- Blockfrost keys are checked against the network they are used on.
+- Provider keys are checked against the network they are used on (a Blockfrost key for another network is refused).
 - Before any mainnet use: an external audit of `contracts/cardano`, a review of the WOTS/XMSS parameter choices against NIST SP 800-208, and a bug bounty.

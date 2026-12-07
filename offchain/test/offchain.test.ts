@@ -90,3 +90,15 @@ describe('network guard (UniHack: testnet only)', () => {
     expect(parseNetwork('mainnet', { KAWACHA_ALLOW_MAINNET: 'I_UNDERSTAND_UNAUDITED_REAL_FUNDS' })).toBe('mainnet');
   });
 });
+
+describe('chain provider (Blockfrost closed new sign-ups → Koios by default)', () => {
+  it('uses Koios with no key, Blockfrost only when asked or when an old key is present', async () => {
+    const { makeProvider } = await import('../src/provider.js');
+    expect(makeProvider('preprod', {}).name).toBe('koios');
+    expect(makeProvider('preprod', { BLOCKFROST_PROJECT_ID: 'preprodABC' }).name).toBe('blockfrost');
+    expect(makeProvider('preprod', { BLOCKFROST_PROJECT_ID: 'preprodABC', KAWACHA_PROVIDER: 'koios' }).name).toBe('koios');
+    expect(() => makeProvider('preprod', { KAWACHA_PROVIDER: 'blockfrost' })).toThrow(/BLOCKFROST_PROJECT_ID/);
+    expect(() => makeProvider('preprod', { BLOCKFROST_PROJECT_ID: 'previewABC' })).toThrow(/another network/);
+    expect(() => makeProvider('preprod', { KAWACHA_PROVIDER: 'maestro' })).toThrow();
+  });
+});

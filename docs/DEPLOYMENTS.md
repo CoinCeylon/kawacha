@@ -3,7 +3,7 @@
 **Status: not run yet.** This file is overwritten automatically with an explorer link for each of the 16 transactions the first time a team member runs:
 
 ```bash
-cp .env.example .env      # BLOCKFROST_PROJECT_ID=preprod…, WALLET_MNEMONIC=<throw-away Preprod wallet>
+cp .env.example .env      # WALLET_MNEMONIC=<throw-away Preprod wallet> — chain data from Koios, no key
 npm run demo:preprod
 ```
 

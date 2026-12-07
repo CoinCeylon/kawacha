@@ -7,9 +7,11 @@ It signs `KWC1 ‖ vault_id ‖ 0x10 ‖ u64(period)` **only if** the public rec
 ```bash
 npm test -w services/attester           # 5 tests
 # live: vault tags from Cardano Preprod
-BLOCKFROST_PROJECT_ID=preprod... VAULT_SCRIPT_HASH=<hash> ATTESTER_INDEX=0 ATTESTER_SEED_HEX=<64 hex> PORT=8787 npm start -w services/attester
+KAWACHA_NETWORK=preprod VAULT_SCRIPT_HASH=<hash> ATTESTER_INDEX=0 ATTESTER_SEED_HEX=<64 hex> PORT=8787 npm start -w services/attester
 # demo: VAULTS_FILE=vaults.json (ref → {vaultId, tag}) and ELIGIBILITY_FILE=eligibility.json
 curl "localhost:8787/attest?vaultRef=<txHash>%23<index>&period=4&nym=<hex32>"
 ```
 
 Sources: `FileSource` (local demo/tests) and `IndexerSource` (Midnight indexer GraphQL; validate on Preview before relying on it). `COMMITTEE_URLS` lets one attester gather peers' signatures in a single response.
+
+In live mode the attester reads each vault UTxO from Cardano through **Koios** (default, no key) or Blockfrost (`KAWACHA_PROVIDER=blockfrost`), and checks that it sits at the vault script.

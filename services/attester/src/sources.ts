@@ -75,6 +75,29 @@ export class StaticVaults implements VaultSource {
  * Reads the vault datum straight from Cardano via Blockfrost and checks the
  * UTxO really sits at the Kawacha vault script.
  */
+/**
+ * Reads the vault UTxO from Cardano through any Mesh fetcher (Koios by
+ * default — no key — or Blockfrost), checks it really sits at the Kawacha
+ * vault script, and returns the tag from ITS datum (never from the claimant).
+ */
+export class ChainVaults implements VaultSource {
+  constructor(
+    private fetcher: Pick<import('@meshsdk/core').IFetcher, 'fetchUTxOs'>,
+    private vaultHash: string,
+  ) {}
+  async lookup(ref: string): Promise<VaultInfo> {
+    const [hash, idx] = ref.split('#');
+    if (!hash || !/^[0-9a-f]{64}$/.test(hash)) throw new Error('bad vault ref');
+    const out = (await this.fetcher.fetchUTxOs(hash, Number(idx ?? 0)))[0];
+    if (!out?.output.plutusData) throw new Error('vault output not found');
+    const { deserializeAddress } = await import('@meshsdk/core');
+    if (deserializeAddress(out.output.address).scriptHash !== this.vaultHash) throw new Error('not a Kawacha vault');
+    const d = vaultDatumFromJson(deserializeDatum(out.output.plutusData));
+    return { vaultId: d.vaultId, tag: d.beneficiaryTag };
+  }
+}
+
+/** @deprecated Blockfrost closed new registrations; use ChainVaults. Kept for existing accounts. */
 export class BlockfrostVaults implements VaultSource {
   constructor(
     private projectId: string,

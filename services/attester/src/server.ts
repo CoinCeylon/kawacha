@@ -17,8 +17,8 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { attest, attesterFromSeed, fromHex, toHex, type Attestation } from '@kawacha/core';
-import { NETWORKS, parseNetwork } from '@kawacha/offchain';
-import { FileSource, IndexerSource, BlockfrostVaults, StaticVaults, recordFor, type EligibilitySource, type VaultSource } from './sources.js';
+import { makeProvider, parseNetwork } from '@kawacha/offchain';
+import { FileSource, IndexerSource, ChainVaults, StaticVaults, recordFor, type EligibilitySource, type VaultSource } from './sources.js';
 
 export function makeHandler(opts: { index: number; seed: Uint8Array; source: EligibilitySource; vaults: VaultSource; peers?: string[] }) {
   const key = attesterFromSeed(opts.seed);
@@ -64,8 +64,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const source: EligibilitySource = process.env.MIDNIGHT_INDEXER_URL
     ? new IndexerSource(process.env.MIDNIGHT_INDEXER_URL, process.env.MIDNIGHT_CONTRACT_ADDRESS ?? '')
     : new FileSource(process.env.ELIGIBILITY_FILE ?? 'eligibility.json');
-  const vaults: VaultSource = process.env.BLOCKFROST_PROJECT_ID
-    ? new BlockfrostVaults(process.env.BLOCKFROST_PROJECT_ID, process.env.VAULT_SCRIPT_HASH ?? '', NETWORKS[parseNetwork(process.env.KAWACHA_NETWORK, process.env)].blockfrostUrl)
+  // Live mode: read vaults from Cardano (Koios by default, no key needed).
+  const vaults: VaultSource = process.env.VAULT_SCRIPT_HASH
+    ? new ChainVaults(makeProvider(parseNetwork(process.env.KAWACHA_NETWORK, process.env)).fetcher, process.env.VAULT_SCRIPT_HASH)
     : new StaticVaults(JSON.parse(readFileSync(process.env.VAULTS_FILE ?? 'vaults.json', 'utf8')));
   const handler = makeHandler({ index, seed: fromHex(seedHex), source, vaults, peers: (process.env.COMMITTEE_URLS ?? '').split(',').filter(Boolean) });
   const port = Number(process.env.PORT ?? 8787);

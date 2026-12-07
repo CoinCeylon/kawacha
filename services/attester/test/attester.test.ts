@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeHandler } from '../src/server.js';
-import { FileSource, StaticVaults, BlockfrostVaults, recordFor } from '../src/sources.js';
+import { FileSource, StaticVaults, BlockfrostVaults, ChainVaults, recordFor } from '../src/sources.js';
 import { attesterFromSeed, checkAttestations, toHex } from '@kawacha/core';
 import { pureCircuits } from '@kawacha/midnight/managed/kawacha_eligibility/contract/index.js';
 
@@ -45,5 +45,15 @@ describe('attester service (rotating pseudonyms)', () => {
     const fake = (async () => new Response(JSON.stringify({ outputs: [{ output_index: 0, address: 'addr_test1vrxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenqy39q57', inline_datum: 'd87980' }] }))) as unknown as typeof fetch;
     const bf = new BlockfrostVaults('preprodX', 'aa'.repeat(28), 'https://x', fake);
     await expect(bf.lookup('ab'.repeat(32) + '#0')).rejects.toThrow(/not a Kawacha vault/);
+  });
+
+  it('Chain source (Koios / any fetcher) refuses a UTxO that is not at the vault script', async () => {
+    const fetcher = {
+      fetchUTxOs: async () => [
+        { input: { txHash: 'ab'.repeat(32), outputIndex: 0 }, output: { address: 'addr_test1vrxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenqy39q57', amount: [], plutusData: 'd87980' } },
+      ],
+    };
+    await expect(new ChainVaults(fetcher, 'aa'.repeat(28)).lookup('ab'.repeat(32) + '#0')).rejects.toThrow(/not a Kawacha vault/);
+    await expect(new ChainVaults({ fetchUTxOs: async () => [] }, 'aa'.repeat(28)).lookup('ab'.repeat(32) + '#0')).rejects.toThrow(/not found/);
   });
 });

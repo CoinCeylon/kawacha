@@ -1,10 +1,11 @@
 /**
  * ONE COMMAND, the whole Kawacha story on real Cardano Preprod:
  *
- *   npm run demo:preprod          (needs .env: BLOCKFROST_PROJECT_ID=preprod…, WALLET_MNEMONIC=<TEST wallet>)
+ *   npm run demo:preprod          (needs .env: WALLET_MNEMONIC=<TEST wallet>; nothing else)
  *
  * Runs runAllFlows() — the exact script the emulator test runs in CI — and
  * writes docs/DEPLOYMENTS.md with a cexplorer link for every transaction.
+ * Chain data from Koios by default — no API key needed.
  * Needs ~150 test ADA from https://docs.cardano.org/cardano-testnets/tools/faucet
  * (most of it comes back; fees + deposits are a few ADA).
  */
