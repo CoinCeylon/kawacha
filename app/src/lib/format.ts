@@ -2,7 +2,17 @@ import { formatAda, lovelaceToLkr } from '@kawacha/core';
 import type { PriceInfo } from './price';
 import type { Dict, Lang } from './i18n';
 
-export function money(lovelace: bigint, price: PriceInfo | null, t: Dict): { main: string; sub: string } {
+export type Kind = 'ada' | 'usd';
+
+/** Amount in micro-units of `kind` → rupees first (what grandma reads), the asset underneath. */
+export function money(amount: bigint, price: PriceInfo | null, t: Dict, kind: Kind = 'ada'): { main: string; sub: string } {
+  if (kind === 'usd') {
+    const usd = `$${formatAda(amount)}`;
+    const rate = price?.usdLkr ?? 0n;
+    if (rate <= 0n) return { main: usd, sub: '' };
+    return { main: `${t.rupees} ${lovelaceToLkr(amount, rate).toLocaleString('en-US')}`, sub: `${usd} · ${t.steadyDollars}` };
+  }
+  const lovelace = amount;
   const ada = `${formatAda(lovelace)} ADA`;
   if (!price || price.price <= 0n) return { main: ada, sub: '' };
   return { main: `${t.rupees} ${lovelaceToLkr(lovelace, price.price).toLocaleString('en-US')}`, sub: ada };

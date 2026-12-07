@@ -30,7 +30,7 @@ export function Receive() {
           <Card key={v.id} className="vault">
             <h2>🎓 {v.name}</h2>
             {ready > 0n ? (
-              <p className="ready big-line">💰 {fmt(t.readyNow, { amount: money(ready, price, t).main })}</p>
+              <p className="ready big-line">💰 {fmt(t.readyNow, { amount: money(ready, price, t, v.asset).main })}</p>
             ) : (
               <p>{fmt(t.nothing, { date: next ? date(next, lang) : '—' })}</p>
             )}
@@ -66,7 +66,7 @@ export function Receive() {
                   const r = claim(ledger, v);
                   setLedger(r.ledger);
                   save(r.ledger);
-                  say(fmt(t.received, { amount: money(r.amount, price, t).main }));
+                  say(fmt(t.received, { amount: money(r.amount, price, t, v.asset).main }));
                 } catch (e) {
                   say(e instanceof RuleError && e.message === 'needProof' ? t.needProof : String(e));
                 }

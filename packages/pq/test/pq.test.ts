@@ -114,3 +114,16 @@ describe('ML-DSA-87 credentials', () => {
     expect(credentialId(cred)).toHaveLength(64);
   });
 });
+
+describe('vault-scoped guardian keys (no one-time-key reuse across vaults)', () => {
+  it('same phrase, different vaults → different XMSS trees; same vault → reproducible', async () => {
+    const { vaultGuardianKey, newRecoveryPhrase } = await import('../src/index.js');
+    const phrase = newRecoveryPhrase();
+    const a = vaultGuardianKey(phrase, '11'.repeat(32), 0, 4);
+    const b = vaultGuardianKey(phrase, '22'.repeat(32), 0, 4);
+    const a2 = vaultGuardianKey(phrase, '11'.repeat(32), 0, 4);
+    expect(Buffer.from(a.publicKey.root).equals(Buffer.from(b.publicKey.root))).toBe(false);
+    expect(Buffer.from(a.publicKey.root).equals(Buffer.from(a2.publicKey.root))).toBe(true);
+    expect(() => vaultGuardianKey(phrase, 'abcd')).toThrow();
+  });
+});

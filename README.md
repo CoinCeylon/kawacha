@@ -1,6 +1,6 @@
 # 🛡️ Kawacha (කවච · கவசம்) — quantum-safe, private savings vaults on Cardano + Midnight
 
-> **A grandmother locks savings for her grandchild's education. The money grows while it waits, is released every month — only while the child is still studying — and stays safe for decades, even against future quantum computers. If she loses her words, the two people she trusts can help her get new ones.**
+> **A grandmother locks savings for her grandchild's education — in steady dollars, or in ADA that grows while it waits. It is released every month — only while the child is still studying — and stays safe for decades, even against future quantum computers. If she loses her words, the two people she trusts can help her get new ones.**
 
 UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy & Trusted Applications**, **Digital Finance**, **Governance & Social Impact** · **Hybrid: Cardano + Midnight** · Apache-2.0
 
@@ -8,9 +8,9 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 
 ## Screens
 
-| Home (සිංහල) | Trusted helpers | Schools & donors | Student: sealed letter → private proof → money | Council stop, recovery, growth |
-|---|---|---|---|---|
-| ![](docs/screenshots/1-home-sinhala.png) | ![](docs/screenshots/2-trusted-helpers.png) | ![](docs/screenshots/3-schools-and-donors.png) | ![](docs/screenshots/4-receive-private-proof.png) | ![](docs/screenshots/5-council-recovery-growth.png) |
+| Home (සිංහල) | Steady dollars or growing ADA | Trusted helpers | Schools & donors | Student: sealed letter → private proof → money | Council stop, recovery, growth |
+|---|---|---|---|---|---|
+| ![](docs/screenshots/1-home-sinhala.png) | ![](docs/screenshots/7-steady-dollars-or-growing-ada.png) | ![](docs/screenshots/2-trusted-helpers.png) | ![](docs/screenshots/3-schools-and-donors.png) | ![](docs/screenshots/4-receive-private-proof.png) | ![](docs/screenshots/5-council-recovery-growth.png) |
 
 ## Why it matters
 
@@ -20,6 +20,7 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 | Scholarship boards need proof a student is still enrolled and still needy — so students hand over IDs, marks and family income documents again and again. | **Zero-knowledge eligibility on Midnight**: the student proves "enrolled this term, income below the limit" from their own phone. Nobody sees the documents. Every time an administrator opens a private file, a **public log entry** is written. |
 | Savings for a child last 10–20 years. Today's wallet keys (elliptic curves) are expected to be breakable by large quantum computers within that window. | The vault's long-term control key is a **hash-based (XMSS/WOTS) quantum-safe signature, verified inside the Cardano validator** — measured at **~11% of a transaction's CPU budget**. |
 | A single elderly saver can lose her recovery words — and then the money is stuck forever, or one person can be pressured into stopping it. | A **guardian council**: grandma + up to two trusted people, any *m* of *n* must agree, every signature quantum-safe. **Social recovery**: if she loses her words, her helpers install new ones for her on-chain. |
+| Crypto prices swing; a child's school fees don't. | **Steady-dollar vaults**: the same vault, pool and council hold a USD stablecoin (mainnet **USDM**, 1:1 USD-backed; test dollars on Preprod). Amounts show in rupees. Grandma picks "💵 Steady dollars" (default) or "🌱 Growing ADA". |
 | Locked savings earn nothing. | **Auto-stake**: every vault has its *own* staking credential, so its ADA earns Cardano staking rewards (~2.5%/yr) — and a contract rule lets rewards flow *only back into that vault*. |
 | Donations to a scholarship fund get spent too fast, or grabbed by whoever applies just before a big gift. | A **donor drip pool**: one shared pool streams a fixed share per student per month into their vaults — never all at once, no back-pay for late joiners. |
 | Students' documents travel by email and WhatsApp, readable by anyone who records them — today or with a future quantum computer. | **Quantum-safe sealed letters**: credentials signed with ML-DSA-87 and encrypted with **ML-KEM-1024** to a key made from the student's 12 words. |
@@ -37,20 +38,36 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 6. **Risk-proportional cryptography.** Frequent, low-value monthly claims use fast Ed25519 attesters; the vault's long-lived, whole-balance control path uses the quantum-safe key.
 7. **Post-quantum credentials end to end.** Institutions sign with **ML-DSA-87 (FIPS 204)** and deliver with **ML-KEM-1024 (FIPS 203) + AES-256-GCM**; only a commitment goes on Midnight.
 8. **Anti-gaming donor drip.** A pool contract streams donations per student per period with no back-pay — the "stake-just-before-the-top-up" attack is closed by construction.
+9. **Asset-generic vaults.** One validator holds ADA *or* any native token (USD stablecoin). Token vaults keep a separate ADA reserve that no action can drain; look-alike tokens from another policy count for nothing; a dollar pool can only feed dollar vaults.
+10. **A local Plutus emulator in CI.** All 16 real transactions of the story are built by the Mesh builders and every script is executed by **Scalus** (a full Plutus V3 VM) on every test run. The very same script (`offchain/src/flows.ts`) runs on Preprod with one command. It already caught a critical bug before deployment — see [docs/SECURITY_LOG.md](docs/SECURITY_LOG.md).
 
 ## Verified results (all reproducible with `npm run verify`)
 
 | Component | Tests | Highlights |
 |---|---|---|
-| `contracts/cardano` (Aiken v1.1.24, Plutus V3) | **65 passing** (63 unit + 2 property, 200 fuzz runs) | full-transaction tests for vault (council cancel, rotate, social recovery, claim, top-up), auto-stake, drip pool, receipt policy and fair draw; 25 attack scenarios rejected |
+| `contracts/cardano` (Aiken v1.1.24, Plutus V3) | **83 passing** (81 unit + 2 property) | full-transaction tests for vault (council cancel, rotate, social recovery, claim, top-up), dollar vaults, auto-stake, drip pool (ADA + dollars), receipt policy and fair draw; 35+ attack scenarios rejected |
+| `offchain` (Mesh SDK 1.9.1 + Scalus emulator) | **12 passing** | **all 16 story transactions built and executed by a real Plutus VM**, size ≤ 16 KB and budgets checked; one-guardian stop and stranger's quantum key rejected *by the scripts*; datum round-trips; mainnet guard |
 | `contracts/midnight` (Compact 0.36.1, language 0.28) | **10 passing** (real compiled circuits on `@midnight-ntwrk/compact-runtime` 0.21) | private eligibility, unlinkable monthly pseudonyms, someone else's vault rejected, over-income / expired term / stolen credential rejected, access log |
-| `packages/pq` | **19 passing** | WOTS, XMSS, recovery phrase → key generations, ML-DSA-87 credentials, ML-KEM-1024 sealed letters (wrong reader, tampered body and forged sender all rejected) |
+| `packages/pq` | **20 passing** | WOTS, XMSS, vault-scoped key generations, ML-DSA-87 credentials, ML-KEM-1024 sealed letters (wrong reader, tampered body and forged sender all rejected) |
 | `packages/core` | **30 passing** | vesting, council intents, RANDAO beacon, fair draw, oracle, attesters, staking growth, drip math |
-| `offchain` (Mesh SDK 1.9.1) | **7 passing** | per-vault staking addresses, datum/fund CBOR round-trips, 2-of-3 council redeemer size |
 | `services/attester` | **5 passing** | rotating-pseudonym checks, replay to another vault rejected, fake vault UTxO rejected, on-chain 2-of-3 |
-| `app` | builds; full flow driven in headless Chromium | helpers + 2-of-3 → donor pool → sealed letter → private monthly proof → claim → growth compounding → social recovery → council stop → re-verify → forge rejected |
+| `app` | builds; both flows driven in headless Chromium, 0 console errors | dollar vault (default) + helpers 2-of-3 → dollar donor pool → sealed letter → private proof → claim → recovery → council stop; growing-ADA vault → compounding; ADA vault refused by the dollar pool |
 
-**Measured on-chain costs (full transactions):** single-guardian rotate 1.15 × 10⁹ CPU / 3.57 × 10⁶ mem (12% / 26%); **2-of-3 council cancel 2.30 × 10⁹ / 7.11 × 10⁶ (23% / 51%)**; social recovery 2.25 × 10⁹ / 6.99 × 10⁶; claim with two attestations 0.27 × 10⁹ / 0.47 × 10⁶; drip 0.17 × 10⁹; reward compounding 0.08 × 10⁹. Limits: 10 × 10⁹ CPU, 14 × 10⁶ memory per transaction. **136 automated tests in total.**
+**Measured on the emulator (real Mesh transactions, Scalus VM; limits 10 × 10⁹ CPU, 14 × 10⁶ mem, 16 KB):**
+
+| Transaction | Size | CPU | Memory |
+|---|---|---|---|
+| Create vault + register + delegate stake | 4.4 KB | 0.11 × 10⁹ | 0.34 × 10⁶ |
+| Private claim (2-of-3 attesters) | 6.5 KB | 0.25 × 10⁹ | 0.40 × 10⁶ |
+| Guardian key rotation (1 XMSS signature) | 8.8 KB | 1.23 × 10⁹ (12%) | 3.79 × 10⁶ (27%) |
+| Social recovery (2 XMSS signatures) | 11.3 KB | 2.36 × 10⁹ (24%) | 7.35 × 10⁶ (53%) |
+| **2-of-3 quantum-safe council stop** | **10.9 KB** | **2.29 × 10⁹ (23%)** | **7.16 × 10⁶ (51%)** |
+| Pool drip into a vault (2 scripts) | 9.9 KB | 0.29 × 10⁹ | 0.82 × 10⁶ |
+| Compound staking rewards (2 scripts) | 7.7 KB | 0.16 × 10⁹ | 0.48 × 10⁶ |
+
+Every transaction fits with the scripts inline — no reference-script deployment needed. **160 automated tests in total.**
+
+**Live on Preprod:** `npm run demo:preprod` runs the same 16 transactions on Cardano Preprod and writes [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) with an explorer link for each.
 
 ## Quick start
 
@@ -80,7 +97,14 @@ npm run app:dev                      # or: pnpm --filter ./app dev   → http://
 
 **Windows PowerShell:** use folder filters (`--filter ./app`), not package names — PowerShell treats `@name` as a variable. If you must use a name, quote it: `pnpm --filter "@kawacha/app" dev`. The app runs natively on Windows; `scripts/*.sh` (compilers + full verify) need WSL2 or Git Bash.
 
-Live on Cardano Preprod (needs a free Blockfrost key and a throw-away test wallet): see [`docs/TESTNET_DEPLOY.md`](docs/TESTNET_DEPLOY.md).
+**Live on Cardano Preprod** (free Blockfrost key + a throw-away test wallet with ~150 test ADA):
+
+```bash
+cp .env.example .env        # fill BLOCKFROST_PROJECT_ID (preprod…) and WALLET_MNEMONIC (TEST wallet)
+npm run demo:preprod        # 16 real transactions, ~10 min; writes docs/DEPLOYMENTS.md with explorer links
+```
+
+Step-by-step commands: [`docs/TESTNET_DEPLOY.md`](docs/TESTNET_DEPLOY.md).
 
 ## Repository map
 
@@ -90,7 +114,7 @@ contracts/cardano    Aiken validators: vault (council, recovery), receipt (one-s
 contracts/midnight   Compact contract: ZK eligibility with rotating monthly pseudonyms + public access log
 packages/pq          Quantum-safe crypto: WOTS / XMSS, recovery phrase, ML-DSA-87 credentials, ML-KEM-1024 letters
 packages/core        Shared protocol logic: vesting, intents, beacon, fair draw, oracle, attesters, money
-offchain             Mesh SDK transaction builders + Preprod CLI
+offchain             Mesh SDK transaction builders, Preprod CLI, one-command live demo, Scalus emulator
 services/attester    k-of-n relay from Midnight eligibility records to Cardano attestations
 app                  Trilingual big-button web app: families, students, schools & donors, technology explorer
 docs                 Architecture, security, privacy, adoption brief, demo script, pitch, references
@@ -102,11 +126,11 @@ scripts              setup-tools.sh, verify-all.sh, vendor-aiken-deps.sh
 - [Architecture](docs/ARCHITECTURE.md) · [Quantum security](docs/QUANTUM_SECURITY.md) · [Privacy (Midnight)](docs/PRIVACY.md)
 - [Adoption brief — who uses it, who pays, why it lasts](docs/ADOPTION.md)
 - [2–4 minute demo video script](docs/DEMO_SCRIPT.md) · [Finale pitch + judge Q&A](docs/PITCH.md) · [Judging criteria map](docs/JUDGING.md)
-- [Techniques from our team's L1 research](docs/HERITAGE.md) · [Testnet deployment](docs/TESTNET_DEPLOY.md) · [References](docs/REFERENCES.md)
+- [Techniques from our team's L1 research](docs/HERITAGE.md) · [Testnet deployment](docs/TESTNET_DEPLOY.md) · [Live deployment links](docs/DEPLOYMENTS.md) · [Security log](docs/SECURITY_LOG.md) · [References](docs/REFERENCES.md)
 
 ## Safety
 
-Testnet only. Never commit seed phrases, private keys or API keys — copy `.env.example` to `.env` (git-ignored). Contracts are unaudited hackathon code.
+Testnet only (UniHack rule: Preview, Preprod or a local devnet, no real funds). The tools refuse mainnet unless explicitly unlocked after an audit. Never commit seed phrases, private keys or API keys — copy `.env.example` to `.env` (git-ignored). Contracts are unaudited hackathon code; see [docs/SECURITY_LOG.md](docs/SECURITY_LOG.md).
 
 ## License
 

@@ -16,7 +16,7 @@
  */
 import { generateMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
-import { concatBytes, utf8ToBytes } from '@noble/hashes/utils.js';
+import { concatBytes, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { H, u32be } from './wots.js';
 import { xmssKeygen, type XmssKeyPair } from './xmss.js';
 
@@ -43,6 +43,28 @@ export function deriveGeneration(master: Uint8Array, generation: number): { secr
 
 export function guardianKey(phrase: string, generation = 0, height = 8, passphrase = ''): XmssKeyPair {
   const { secret, seed } = deriveGeneration(masterFromPhrase(phrase, passphrase), generation);
+  return xmssKeygen(secret, seed, height);
+}
+
+/**
+ * Vault-scoped guardian key. XMSS leaves are ONE-TIME keys; each vault keeps
+ * its own leaf counter on-chain. If one phrase guarded two vaults with the
+ * same tree, leaf 0 could end up signing two different intents (one per
+ * vault) — WOTS key reuse, which enables forgeries. So every vault gets its
+ * own tree, derived from the phrase AND the vault id:
+ *
+ *   master_v = H(0x09 || "kawacha/xmss/vault" || vault_id || master)
+ *
+ * The same 12 words still recover every vault; the trees never overlap.
+ */
+export function vaultMaster(master: Uint8Array, vaultId: string | Uint8Array): Uint8Array {
+  const id = typeof vaultId === 'string' ? hexToBytes(vaultId) : vaultId;
+  if (id.length !== 32) throw new Error('vault id must be 32 bytes');
+  return H(concatBytes(new Uint8Array([0x09]), utf8ToBytes('kawacha/xmss/vault'), id, master));
+}
+
+export function vaultGuardianKey(phrase: string, vaultId: string | Uint8Array, generation = 0, height = 8, passphrase = ''): XmssKeyPair {
+  const { secret, seed } = deriveGeneration(vaultMaster(masterFromPhrase(phrase, passphrase), vaultId), generation);
   return xmssKeygen(secret, seed, height);
 }
 

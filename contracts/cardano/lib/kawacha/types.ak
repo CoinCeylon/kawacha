@@ -27,7 +27,11 @@ pub type VaultDatum {
   receipt_policy: PolicyId,
   /// Asset name of the receipt NFT; also the vault's public id (32 bytes).
   vault_id: ByteArray,
-  // --- schedule (lovelace / POSIX ms) -------------------------------------
+  /// What the vault holds: ADA (#"", #"") or one native token, e.g. the USDM
+  /// stablecoin so the savings keep their value in dollars.
+  asset_policy: ByteArray,
+  asset_name: ByteArray,
+  // --- schedule (in the vault's asset / POSIX ms) -------------------------
   total: Int,
   released: Int,
   tranche: Int,
@@ -96,6 +100,9 @@ pub type Member {
 pub type FundDatum {
   manager: VerificationKeyHash,
   vault_hash: ByteArray,
+  /// The pool's asset — must match the asset of every vault it feeds.
+  asset_policy: ByteArray,
+  asset_name: ByteArray,
   per_period: Int,
   period_ms: Int,
   members: List<Member>,

@@ -22,4 +22,5 @@
 | What's private exactly? | Name, ID, institution, marks, income. Public: one hash per vault per month. See PRIVACY.md. |
 | Cost per month for a student? | ~0.3–0.6 ADA per claim on Cardano; Midnight DUST can be sponsored by the programme. |
 | What did you build during the hackathon vs before? | Everything in this repository was written for UniHack. We reuse *ideas and algorithms* from our team's earlier post-quantum L1 research (HERITAGE.md), re-implemented for Cardano and Midnight. |
-| Is it audited? | No — hackathon code with 136 tests. Catalyst funding would cover an audit before mainnet. |
+| What if the ADA price crashes? | Grandma chooses **steady dollars** by default: the same vault holds a USD stablecoin (USDM on mainnet, 1:1 USD-backed). Only families who want growth choose ADA, which earns ~2.5% from staking. A dollar pool can only feed dollar vaults, and the contract enforces that. |
+| Is it audited? | No — hackathon code with 160 tests, an emulator that runs every transaction through a real Plutus VM, and a public security log (we found and fixed a critical bug ourselves). The tools refuse mainnet until an audit. Catalyst funding would cover an audit before mainnet. |

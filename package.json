@@ -20,7 +20,8 @@
     "contracts:build": "cd contracts/cardano && aiken build",
     "app:dev": "npm run dev -w app",
     "app:build": "npm run build -w app",
-    "verify": "bash scripts/verify-all.sh"
+    "verify": "bash scripts/verify-all.sh",
+    "demo:preprod": "npm run demo:preprod -w offchain"
   },
   "engines": {
     "node": ">=20"

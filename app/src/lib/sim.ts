@@ -16,7 +16,7 @@ import {
   type Attestation, type Schedule,
 } from '@kawacha/core';
 import {
-  guardianKey, xmssSign, xmssVerify, signatureToJson, signatureFromJson, newRecoveryPhrase,
+  vaultGuardianKey, xmssSign, xmssVerify, signatureToJson, signatureFromJson, newRecoveryPhrase,
   letterKeyFromPhrase, sealCredential, openCredential, issuerKeygen, issueCredential, credentialId,
   type XmssSignatureJson, type SealedLetter, type SignedCredential,
 } from '@kawacha/pq';
@@ -56,6 +56,8 @@ export interface VaultState {
   attesters: string[];
   beneficiaryTag: string;
   locked: bigint;
+  /** what the vault holds (amounts are micro-units of it) */
+  asset: AssetKind;
   closed: boolean;
   createdMs: number;
   /** auto-stake: delegated since (ms); rewards not yet compounded accrue from here */
@@ -92,6 +94,8 @@ export interface VaultEvent {
 
 export interface PoolState {
   name: string;
+  /** fund.ak only feeds vaults that hold the same asset */
+  asset: AssetKind;
   balance: bigint;
   perPeriod: bigint;
   periodMs: bigint;
@@ -107,14 +111,14 @@ export interface Ledger {
   offsetMs: number;
 }
 
-const KEY = 'kawacha-practice-ledger-v2';
+const KEY = 'kawacha-practice-ledger-v3';
 const MONTH = 30n * 86_400_000n;
 
 export function emptyLedger(): Ledger {
   return {
     vaults: [],
     eligibility: [],
-    pool: { name: 'Kelaniya Alumni Scholarship Pool', balance: 2_000_000n, perPeriod: 0n, periodMs: MONTH, members: [], donations: [] },
+    pool: { name: 'Kelaniya Alumni Scholarship Pool', asset: 'usd', balance: 0n, perPeriod: 0n, periodMs: MONTH, members: [], donations: [] },
     offsetMs: 0,
   };
 }
@@ -180,10 +184,15 @@ export interface CreateInput {
   ownerPhrase: string | null;
   helpers: HelperInput[];
   guardianThreshold: number;
+  /** 'usd' = steady dollars (USDM on mainnet, test dollars on Preprod); 'ada' = grows by staking */
+  asset?: AssetKind;
 }
 
-function guardianOf(name: string, phrase: string, height: number): GuardianState {
-  const k = guardianKey(phrase, 0, height);
+export type AssetKind = 'ada' | 'usd';
+
+/** Vault-scoped XMSS tree: one phrase never reuses one-time leaves across vaults. */
+function guardianOf(name: string, phrase: string, height: number, vaultId: string): GuardianState {
+  const k = vaultGuardianKey(phrase, vaultId, 0, height);
   return { name, root: toHex(k.publicKey.root), seed: toHex(k.publicKey.seed), height, nextLeaf: 0, practicePhrase: phrase };
 }
 
@@ -194,11 +203,11 @@ function studentSecret(phrase: string): Uint8Array {
 
 export function createVault(l: Ledger, inp: CreateInput): { ledger: Ledger; vault: VaultState } {
   if (inp.total <= 0n || inp.tranche <= 0n || inp.periodMs <= 0n) throw new Error('invalid schedule');
+  const id = toHex(H(utf8ToBytes(`${inp.name}|${Date.now()}|${Math.random()}`)));
   const guardians = inp.ownerPhrase
-    ? [guardianOf(inp.ownerName, inp.ownerPhrase, OWNER_HEIGHT), ...inp.helpers.map((h) => guardianOf(h.name, h.phrase, HELPER_HEIGHT))]
+    ? [guardianOf(inp.ownerName, inp.ownerPhrase, OWNER_HEIGHT, id), ...inp.helpers.map((h) => guardianOf(h.name, h.phrase, HELPER_HEIGHT, id))]
     : [];
   const threshold = guardians.length === 0 ? 0 : Math.max(1, Math.min(inp.guardianThreshold, guardians.length, 3));
-  const id = toHex(H(utf8ToBytes(`${inp.name}|${Date.now()}|${Math.random()}`)));
   const studentPhrase = inp.studyGate ? newRecoveryPhrase() : undefined;
   const holder = studentPhrase ? studentSecret(studentPhrase) : new Uint8Array(32);
   const tag = toHex(H(concatBytes(utf8ToBytes('kawacha:tag:v1'), H(holder), fromHex(id))));
@@ -218,7 +227,10 @@ export function createVault(l: Ledger, inp: CreateInput): { ledger: Ledger; vaul
     threshold: inp.studyGate ? 2 : 0,
     attesters: inp.studyGate ? DEMO_ATTESTER_KEYS : [],
     beneficiaryTag: tag,
-    locked: inp.total + 2_000_000n,
+    // ADA vaults keep the 2 ADA min-UTxO reserve inside the same balance;
+    // dollar vaults hold it as separate ADA, so `locked` counts dollars only.
+    locked: (inp.asset ?? 'ada') === 'usd' ? inp.total : inp.total + 2_000_000n,
+    asset: inp.asset ?? 'ada',
     closed: false,
     createdMs: now,
     stakedSinceMs: now,
@@ -233,7 +245,8 @@ export function createVault(l: Ledger, inp: CreateInput): { ledger: Ledger; vaul
 
 /** Rewards earned since the last compounding (whole 5-day epochs). */
 export function pendingGrowth(l: Ledger, v: VaultState): bigint {
-  if (v.closed) return 0n;
+  // Only ADA can be staked; dollar vaults keep their value instead.
+  if (v.closed || v.asset === 'usd') return 0n;
   return stakingRewards(v.locked, nowMs(l) - BigInt(v.stakedSinceMs));
 }
 
@@ -345,7 +358,7 @@ export function topUp(l: Ledger, v: VaultState, add: bigint, kind: 'topup' | 'dr
 function signAs(v: VaultState, index: number, phrase: string, msg: Uint8Array): PqProof {
   const g = v.guardians[index];
   if (!g) throw new RuleError('noGuardian');
-  const key = guardianKey(phrase, 0, g.height);
+  const key = vaultGuardianKey(phrase, v.id, 0, g.height);
   if (toHex(key.publicKey.root) !== g.root) throw new RuleError('wrongWords');
   const sig = xmssSign(key, g.nextLeaf, msg);
   const pk = { root: fromHex(g.root), seed: fromHex(g.seed), height: g.height };
@@ -386,7 +399,7 @@ export function recoverGuardian(l: Ledger, v: VaultState, index: number, signers
   const g = v.guardians[index];
   if (!g) throw new RuleError('noGuardian');
   const newPhrase = newRecoveryPhrase();
-  const next = guardianOf(g.name, newPhrase, g.height);
+  const next = guardianOf(g.name, newPhrase, g.height, v.id);
   const { proofs, guardians } = approve(v, replaceIntent(v.id, index, next.root, next.seed, next.height), signers);
   const nv: VaultState = {
     ...v,
@@ -413,6 +426,8 @@ export function setPoolRate(l: Ledger, perPeriod: bigint): Ledger {
 
 export function enroll(l: Ledger, vaultId: string): Ledger {
   if (l.pool.members.some((m) => m.vaultId === vaultId)) throw new RuleError('already');
+  const v = l.vaults.find((x) => x.id === vaultId);
+  if (v && v.asset !== l.pool.asset) throw new RuleError('assetMismatch');
   return { ...l, pool: { ...l.pool, members: [...l.pool.members, { vaultId, paid: 0n, joinedMs: nowMs(l) }] } };
 }
 
@@ -425,7 +440,9 @@ export function runDrips(l: Ledger): { ledger: Ledger; paid: bigint; count: numb
     const v = ledger.vaults.find((x) => x.id === m.vaultId);
     if (!v || v.closed) continue;
     const current = ledger.pool.members.find((x) => x.vaultId === m.vaultId)!;
-    const amount = dripAmount(ledger.pool.balance, ledger.pool.perPeriod, ledger.pool.periodMs, current, nowMs(ledger));
+    // An ADA pool keeps 2 ADA for the ledger; a dollar pool holds that ADA separately.
+    const reserve = ledger.pool.asset === 'usd' ? 0n : 2_000_000n;
+    const amount = dripAmount(ledger.pool.balance, ledger.pool.perPeriod, ledger.pool.periodMs, current, nowMs(ledger), reserve);
     if (amount <= 0n) continue;
     ledger = topUp(ledger, v, amount, 'drip');
     ledger = {

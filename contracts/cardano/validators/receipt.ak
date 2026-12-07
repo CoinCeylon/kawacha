@@ -18,6 +18,7 @@ use cardano/address.{Script}
 use cardano/assets.{PolicyId}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction}
 use kawacha/council
+use kawacha/money
 use kawacha/types.{
   BurnReceipt, Guardian, MintReceipt, ReceiptAction, VaultDatum,
 }
@@ -47,7 +48,12 @@ validator receipt(vault_hash: ScriptHash, seed: OutputReference) {
                 (Script(h), InlineDatum(raw)) ->
                   if h == vault_hash {
                     expect d: VaultDatum = raw
-                    well_formed(d, policy_id, name, assets.lovelace_of(o.value))
+                    well_formed(
+                      d,
+                      policy_id,
+                      name,
+                      money.amount_of(o.value, d.asset_policy, d.asset_name),
+                    )
                   } else {
                     False
                   }
@@ -70,7 +76,7 @@ fn well_formed(
   d: VaultDatum,
   policy_id: PolicyId,
   name: ByteArray,
-  lovelace: Int,
+  held: Int,
 ) -> Bool {
   let n = list.length(d.guardians)
   and {
@@ -78,7 +84,8 @@ fn well_formed(
     d.vault_id == name,
     d.released == 0,
     d.total > 0,
-    lovelace >= d.total,
+    money.valid_asset(d.asset_policy, d.asset_name),
+    held >= d.total,
     d.tranche > 0,
     d.period_ms > 0,
     d.mode == 0 || d.mode == 1,
@@ -128,6 +135,8 @@ fn good(name: ByteArray) -> VaultDatum {
   VaultDatum {
     receipt_policy: pid,
     vault_id: name,
+    asset_policy: #"",
+    asset_name: #"",
     total: 100_000_000,
     released: 0,
     tranche: 10_000_000,
@@ -251,4 +260,47 @@ test mint_accepts_irrevocable_vault() {
       102_000_000,
     ),
   )
+}
+
+// ---- dollar vaults -------------------------------------------------------
+
+fn usd_tx(d: VaultDatum, dollars: Int) -> Transaction {
+  let tx = create_tx(d, 2_000_000)
+  expect [o] = tx.outputs
+  Transaction {
+    ..tx,
+    outputs: [
+      transaction.Output {
+        ..o,
+        value: assets.add(o.value, d.asset_policy, d.asset_name, dollars),
+      },
+    ],
+  }
+}
+
+fn usd_good(name: ByteArray) -> VaultDatum {
+  VaultDatum {
+    ..good(name),
+    asset_policy: #"c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad",
+    asset_name: #"0014df105553444d",
+  }
+}
+
+test mint_receipt_for_dollar_vault() {
+  let name = vault_id_for(seed_ref())
+  let d = usd_good(name)
+  receipt.mint(vh, seed_ref(), MintReceipt, pid, usd_tx(d, d.total))
+}
+
+test mint_rejects_dollar_vault_funded_with_ada_fails() fail {
+  // 100 ADA is not 100 dollars.
+  let name = vault_id_for(seed_ref())
+  let d = usd_good(name)
+  receipt.mint(vh, seed_ref(), MintReceipt, pid, create_tx(d, 200_000_000))
+}
+
+test mint_rejects_malformed_asset_fails() fail {
+  let name = vault_id_for(seed_ref())
+  let d = VaultDatum { ..usd_good(name), asset_policy: #"c48c" }
+  receipt.mint(vh, seed_ref(), MintReceipt, pid, usd_tx(d, d.total))
 }

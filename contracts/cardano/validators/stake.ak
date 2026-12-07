@@ -132,6 +132,8 @@ fn vd() -> VaultDatum {
   VaultDatum {
     receipt_policy: rp,
     vault_id: vid,
+    asset_policy: #"",
+    asset_name: #"",
     total: 100_000_000,
     released: 0,
     tranche: 10_000_000,

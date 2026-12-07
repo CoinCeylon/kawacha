@@ -22,6 +22,7 @@ use cardano/transaction.{
 }
 use kawacha/council
 use kawacha/intent
+use kawacha/money
 use kawacha/types.{
   Attestation, Claim, Guardian, GuardianCancel, GuardianReplace, GuardianRotate,
   GuardianSig, TopUp, VaultAction, VaultDatum,
@@ -44,6 +45,11 @@ validator vault {
     )
     let own_address = own_input.output.address
     let own_lovelace = assets.lovelace_of(own_input.output.value)
+    let own_amount = money.amount_of(
+      own_input.output.value,
+      d.asset_policy,
+      d.asset_name,
+    )
 
     // Anti double-satisfaction: exactly one vault input per transaction, so
     // one continuing output can never be counted for two vaults.
@@ -77,7 +83,8 @@ validator vault {
             pays_continuing(
               continuing,
               VaultDatum { ..d, released: vested },
-              own_lovelace - amount,
+              own_amount - amount,
+              own_lovelace,
             )
           },
         }
@@ -86,9 +93,10 @@ validator vault {
       TopUp ->
         when continuing is {
           [out] -> {
-            let added = assets.lovelace_of(out.value) - own_lovelace
+            let added = money.amount_of(out.value, d.asset_policy, d.asset_name) - own_amount
             and {
               added > 0,
+              money.reserve_kept(d.asset_policy, out.value, own_lovelace),
               out.reference_script == None,
               datum_of(out) == VaultDatum { ..d, total: d.total + added },
             }
@@ -107,20 +115,26 @@ validator vault {
           intent.cancel_intent(d.vault_id, dest),
           sigs,
         )
+        // SECURITY: force the council check on EVERY path. A plain `let` is
+        // lazy — the compiler inlines it into the only branch that uses it,
+        // which silently skipped XMSS verification when closing the vault.
+        // (Found by the Scalus emulator: closing cost 0.2e9 CPU, not 2.3e9.)
+        expect list.length(guardians) == list.length(d.guardians)
         if closing {
           and {
             continuing == [],
-            paid_to(self, dest) >= own_lovelace,
+            paid_to(self, dest, d) >= own_amount,
           }
         } else {
           and {
             unvested > 0,
-            paid_to(self, dest) >= unvested,
+            paid_to(self, dest, d) >= unvested,
             // Vested-but-unclaimed money stays for the beneficiary.
             pays_continuing(
               continuing,
               VaultDatum { ..d, total: vested, guardians },
-              own_lovelace - unvested,
+              own_amount - unvested,
+              own_lovelace,
             ),
           }
         }
@@ -157,6 +171,7 @@ validator vault {
                 new_height,
               ),
             },
+            own_amount,
             own_lovelace,
           ),
         }
@@ -190,6 +205,7 @@ validator vault {
                 new_height,
               ),
             },
+            own_amount,
             own_lovelace,
           ),
         }
@@ -231,12 +247,14 @@ fn datum_of(out: Output) -> VaultDatum {
 fn pays_continuing(
   continuing: List<Output>,
   expected: VaultDatum,
-  min_lovelace: Int,
+  min_amount: Int,
+  own_lovelace: Int,
 ) -> Bool {
   when continuing is {
     [out] -> and {
         datum_of(out) == expected,
-        assets.lovelace_of(out.value) >= min_lovelace,
+        money.amount_of(out.value, expected.asset_policy, expected.asset_name) >= min_amount,
+        money.reserve_kept(expected.asset_policy, out.value, own_lovelace),
         out.reference_script == None,
       }
     _ -> False
@@ -276,7 +294,7 @@ fn eligibility_ok(d: VaultDatum, period: Int, atts: List<Attestation>) -> Bool {
   }
 }
 
-fn paid_to(self: Transaction, dest: VerificationKeyHash) -> Int {
+fn paid_to(self: Transaction, dest: VerificationKeyHash, d: VaultDatum) -> Int {
   list.foldl(
     self.outputs,
     0,
@@ -284,7 +302,7 @@ fn paid_to(self: Transaction, dest: VerificationKeyHash) -> Int {
       when o.address.payment_credential is {
         VerificationKey(h) ->
           if h == dest {
-            acc + assets.lovelace_of(o.value)
+            acc + money.amount_of(o.value, d.asset_policy, d.asset_name)
           } else {
             acc
           }
@@ -326,6 +344,8 @@ fn base_datum() -> VaultDatum {
   VaultDatum {
     receipt_policy,
     vault_id: v.vault_id,
+    asset_policy: #"",
+    asset_name: #"",
     total: 360 * ada,
     released: 0,
     tranche: 100 * ada,
@@ -830,5 +850,195 @@ test social_recovery_cannot_swap_in_a_different_key_fails() fail {
       inputs: [vault_input(d)],
       outputs: [vault_out(VaultDatum { ..d, guardians: after }, 362 * ada)],
     },
+  )
+}
+
+// ---- dollar vaults: the same vault holding a USD stablecoin ---------------
+// Mainnet USDM reference (on Preprod the app mints its own test dollar).
+
+const usd_policy = #"c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad"
+
+const usd_name = #"0014df105553444d"
+
+/// 1 USD = 1_000_000 units (6 decimals).
+const usd = 1_000_000
+
+fn usd_datum() -> VaultDatum {
+  VaultDatum {
+    ..base_datum(),
+    asset_policy: usd_policy,
+    asset_name: usd_name,
+    total: 360 * usd,
+    tranche: 100 * usd,
+  }
+}
+
+fn usd_value(dollars: Int, lovelace: Int) -> assets.Assets {
+  assets.from_lovelace(lovelace) |> assets.add(usd_policy, usd_name, dollars)
+}
+
+fn usd_vault_out(d: VaultDatum, dollars: Int, lovelace: Int) -> Output {
+  Output { ..vault_out(d, lovelace), value: usd_value(dollars, lovelace) }
+}
+
+fn usd_vault_input(d: VaultDatum) -> Input {
+  Input {
+    output_reference: own_ref(),
+    output: usd_vault_out(d, 360 * usd, 2 * ada),
+  }
+}
+
+fn pay_usd(pkh: ByteArray, dollars: Int) -> Output {
+  Output { ..pay(pkh, 2 * ada), value: usd_value(dollars, 2 * ada) }
+}
+
+test usd_claim_pays_dollars_succeeds() {
+  let d = usd_datum()
+  let tx = tx_at(
+    [usd_vault_input(d), receipt_input()],
+    [
+      usd_vault_out(VaultDatum { ..d, released: 300 * usd }, 60 * usd, 2 * ada),
+      pay_usd(beneficiary, 300 * usd),
+    ],
+  )
+  vault.spend(
+    Some(d),
+    Claim { attestations: two_attestations() },
+    own_ref(),
+    tx,
+  )
+}
+
+test usd_claim_cannot_drain_ada_reserve_fails() fail {
+  // Right dollar amount stays, but the min-ADA reserve is skimmed.
+  let d = usd_datum()
+  let tx = tx_at(
+    [usd_vault_input(d), receipt_input()],
+    [usd_vault_out(VaultDatum { ..d, released: 300 * usd }, 60 * usd, 1 * ada)],
+  )
+  vault.spend(
+    Some(d),
+    Claim { attestations: two_attestations() },
+    own_ref(),
+    tx,
+  )
+}
+
+test usd_claim_cannot_take_extra_dollars_fails() fail {
+  let d = usd_datum()
+  let tx = tx_at(
+    [usd_vault_input(d), receipt_input()],
+    [usd_vault_out(VaultDatum { ..d, released: 300 * usd }, 59 * usd, 2 * ada)],
+  )
+  vault.spend(
+    Some(d),
+    Claim { attestations: two_attestations() },
+    own_ref(),
+    tx,
+  )
+}
+
+test usd_vault_ignores_fake_dollars_fails() fail {
+  // A look-alike token from another policy does not count as dollars.
+  let d = usd_datum()
+  let fake = Output {
+    ..vault_out(VaultDatum { ..d, released: 300 * usd }, 2 * ada),
+    value: assets.from_lovelace(2 * ada)
+      |> assets.add(
+          #"deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+          usd_name,
+          60 * usd,
+        ),
+  }
+  let tx = tx_at([usd_vault_input(d), receipt_input()], [fake])
+  vault.spend(
+    Some(d),
+    Claim { attestations: two_attestations() },
+    own_ref(),
+    tx,
+  )
+}
+
+test usd_topup_adds_dollars_succeeds() {
+  let d = usd_datum()
+  let tx = Transaction {
+    ..transaction.placeholder,
+    inputs: [usd_vault_input(d)],
+    outputs: [
+      usd_vault_out(VaultDatum { ..d, total: 410 * usd }, 410 * usd, 2 * ada),
+    ],
+  }
+  vault.spend(Some(d), TopUp, own_ref(), tx)
+}
+
+test usd_topup_with_only_ada_fails() fail {
+  // Adding 50 ADA does not add 50 dollars.
+  let d = usd_datum()
+  let tx = Transaction {
+    ..transaction.placeholder,
+    inputs: [usd_vault_input(d)],
+    outputs: [
+      usd_vault_out(VaultDatum { ..d, total: 410 * usd }, 360 * usd, 52 * ada),
+    ],
+  }
+  vault.spend(Some(d), TopUp, own_ref(), tx)
+}
+
+test usd_council_cancel_returns_dollars_succeeds() {
+  // The same quantum-safe council signatures work for a dollar vault:
+  // the unvested 60 dollars go home, the vested 300 stay for the student.
+  let d = usd_datum()
+  let cont = VaultDatum { ..d, total: 300 * usd, guardians: advanced([0, 2]) }
+  vault.spend(
+    Some(d),
+    GuardianCancel { dest: v.cancel_dest, sigs: [sig_g0(), sig_g2()] },
+    own_ref(),
+    tx_at(
+      [usd_vault_input(d)],
+      [
+        usd_vault_out(cont, 300 * usd, 2 * ada),
+        pay_usd(v.cancel_dest, 60 * usd),
+      ],
+    ),
+  )
+}
+
+// ---- regression: closing cancel must verify the council too -------------
+
+fn closing_datum() -> VaultDatum {
+  // Everything vested so far is already claimed: a cancel would close the
+  // vault and send ALL the unvested money to `dest`.
+  VaultDatum { ..base_datum(), released: 300 * ada }
+}
+
+test closing_cancel_with_council_succeeds() {
+  let d = closing_datum()
+  vault.spend(
+    Some(d),
+    GuardianCancel { dest: v.cancel_dest, sigs: [sig_g0(), sig_g2()] },
+    own_ref(),
+    tx_at([vault_input(d)], [pay(v.cancel_dest, 362 * ada)]),
+  )
+}
+
+test closing_cancel_without_signatures_fails() fail {
+  // Before the fix this PASSED: anyone could empty a vault whose student
+  // was up to date with claims.
+  let d = closing_datum()
+  vault.spend(
+    Some(d),
+    GuardianCancel { dest: beneficiary, sigs: [] },
+    own_ref(),
+    tx_at([vault_input(d)], [pay(beneficiary, 362 * ada)]),
+  )
+}
+
+test closing_cancel_with_signatures_for_other_dest_fails() fail {
+  let d = closing_datum()
+  vault.spend(
+    Some(d),
+    GuardianCancel { dest: beneficiary, sigs: [sig_g0(), sig_g2()] },
+    own_ref(),
+    tx_at([vault_input(d)], [pay(beneficiary, 362 * ada)]),
   )
 }

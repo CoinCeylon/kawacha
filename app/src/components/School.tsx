@@ -10,12 +10,12 @@ import { Card, Money, Details } from './ui';
 export function School() {
   const { t, ledger, setLedger, price, go } = useApp();
   const [donor, setDonor] = useState('Alumni Association');
-  const [amount, setAmount] = useState('500');
-  const [rate, setRate] = useState(() => (ledger.pool.perPeriod > 0n ? formatAda(ledger.pool.perPeriod, 0).replace(/,/g, '') : '50'));
+  const [amount, setAmount] = useState('100');
+  const [rate, setRate] = useState(() => (ledger.pool.perPeriod > 0n ? formatAda(ledger.pool.perPeriod, 0).replace(/,/g, '') : '25'));
   const [msg, setMsg] = useState('');
   const pool = ledger.pool;
   const students = ledger.vaults.filter((v) => !v.closed && v.threshold > 0);
-  const m = (x: bigint) => money(x, price, t);
+  const m = (x: bigint) => money(x, price, t, pool.asset);
   const commit = (l: typeof ledger, note = '') => {
     setLedger(l);
     save(l);
@@ -28,18 +28,19 @@ export function School() {
 
       <Card>
         <h2>💧 {pool.name}</h2>
+        <p className="hint">{t.poolIn}</p>
         <div className="stat-row">
           <div><span className="muted">{t.poolBalance}</span><Money {...m(pool.balance)} large /></div>
           <div><span className="muted">{t.perStudent}</span><Money {...m(pool.perPeriod)} large /></div>
         </div>
         {pool.perPeriod > 0n && pool.members.length > 0 && <p className="hint">{fmt(t.runway, { n: monthsOfRunway(pool.balance, pool.perPeriod, pool.members.length).toString() })}</p>}
         <div className="inline-form">
-          <label className="field"><span>{t.perStudent} (ADA)</span><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+          <label className="field"><span>{t.perStudent} (US $)</span><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
           <button className="secondary" onClick={() => commit(setPoolRate(ledger, parseAda(rate)))}>{t.setRate}</button>
         </div>
         <div className="inline-form">
           <label className="field"><span>{t.donorName}</span><input value={donor} onChange={(e) => setDonor(e.target.value)} /></label>
-          <label className="field"><span>ADA</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label className="field"><span>US $</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <button className="primary" onClick={() => commit(donate(ledger, donor, parseAda(amount)))}>💝 {t.donateBtn}</button>
         </div>
         <button className="primary wide mt" disabled={pool.members.length === 0 || pool.perPeriod === 0n} onClick={() => {
@@ -65,7 +66,7 @@ export function School() {
               <b>{v.name}</b>
               <div className="action-row">
                 {member ? <span className="pill pill-safe">{t.enrolled}</span> : (
-                  <button className="secondary" onClick={() => { try { commit(enroll(ledger, v.id)); } catch (e) { setMsg(e instanceof RuleError ? e.message : String(e)); } }}>➕ {t.enrollBtn}</button>
+                  <button className="secondary" onClick={() => { try { commit(enroll(ledger, v.id)); } catch (e) { setMsg(e instanceof RuleError ? (e.message === 'assetMismatch' ? t.assetMismatch : e.message) : String(e)); } }}>➕ {t.enrollBtn}</button>
                 )}
                 {v.letter ? <span className="pill pill-safe">{t.letterSent}</span> : (
                   <button className="secondary" onClick={() => commit(sendLetter(ledger, v), t.letterSent)}>✉️ {t.sendLetterBtn}</button>

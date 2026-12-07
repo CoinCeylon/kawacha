@@ -27,7 +27,8 @@ export function VaultCard({ v }: { v: VaultState }) {
   const ready = claimable(s, v.released, now);
   const next = nextReleaseMs(s, now);
   const growth = pendingGrowth(ledger, v);
-  const m = (x: bigint) => money(x, price, t);
+  const usd = v.asset === 'usd';
+  const m = (x: bigint) => money(x, price, t, v.asset);
   const lastPq = [...v.history].reverse().find((e) => e.pq?.length)?.pq;
   const inPool = ledger.pool.members.some((x) => x.vaultId === v.id);
   const n = v.guardianThreshold;
@@ -88,7 +89,8 @@ export function VaultCard({ v }: { v: VaultState }) {
       <div className="vault-head">
         <div>
           <h2>🎁 {v.name}</h2>
-          <span className="muted">{v.relation}</span>
+          <span className="muted">{v.relation}</span>{' '}
+          <span className={usd ? 'pill pill-usd' : 'pill pill-ada'}>{usd ? t.badgeUsd : t.badgeAda}</span>
         </div>
         <span className="pill pill-safe">{v.closed ? t.allGiven : t.lockedSafe}</span>
       </div>
@@ -105,7 +107,7 @@ export function VaultCard({ v }: { v: VaultState }) {
 
       {!v.closed && (
         <div className="grow-box">
-          <span>{fmt(t.growing, { amount: m(growth + v.compounded).main })}</span>
+          {usd ? <span>{t.reviewKeepUsd}</span> : <span>{fmt(t.growing, { amount: m(growth + v.compounded).main })}</span>}
           {inPool && <span className="muted"> · 🏫 {fmt(t.supportedBy, { pool: ledger.pool.name })}</span>}
           {growth > 0n && (
             <button className="link" disabled={busy} onClick={() => run(() => { const r = compoundGrowth(ledger, v); setLedger(r.ledger); save(r.ledger); setMsg(fmt(t.grew, { amount: m(r.added).main })); })}>
@@ -133,7 +135,7 @@ export function VaultCard({ v }: { v: VaultState }) {
 
       {mode === 'add' && (
         <div className="inline-form">
-          <label className="field"><span>ADA</span><input inputMode="decimal" value={add} onChange={(e) => setAdd(e.target.value)} /></label>
+          <label className="field"><span>{usd ? 'US $' : 'ADA'}</span><input inputMode="decimal" value={add} onChange={(e) => setAdd(e.target.value)} /></label>
           <div className="action-row">
             <button className="secondary" onClick={() => setMode('idle')}>{t.back}</button>
             <button className="primary" onClick={() => { const l = topUp(ledger, v, parseAda(add)); setLedger(l); save(l); setMode('idle'); }}>{t.done}</button>
@@ -175,7 +177,8 @@ export function VaultCard({ v }: { v: VaultState }) {
             <tr><th>Locked in contract</th><td><Money {...m(v.locked)} /></td></tr>
             <tr><th>Schedule</th><td>{m(v.tranche).main} / month, {v.mode === 0 ? 'stepped' : 'stream'}; released {m(v.released).main}</td></tr>
             <tr><th>Guardian council</th><td>{total === 0 ? 'none — irrevocable vault' : <>{n}-of-{total} quantum-safe XMSS keys: {v.guardians.map((g, i) => <span key={i}><br />• {g.name}: root <code>{short(g.root, 6)}</code>, height {g.height} ({2 ** g.height} signatures), next leaf <b>{g.nextLeaf}</b></span>)}</>}</td></tr>
-            <tr><th>Auto-stake</th><td>Own staking credential, delegated to {DEMO_POOL}. Rewards can only flow back into this vault (stake.ak). Compounded so far: {m(v.compounded).main}</td></tr>
+            <tr><th>Holds</th><td>{usd ? <>A USD stablecoin (mainnet: USDM, policy <code>c48cbb3d…47ad</code>; Preprod: test dollars). Vault keeps a separate 2 ADA reserve the scripts never let anyone drain.</> : 'ADA'}</td></tr>
+            <tr><th>Auto-stake</th><td>{usd ? 'Not used — dollar vaults keep their value instead of staking.' : <>Own staking credential, delegated to {DEMO_POOL}. Rewards can only flow back into this vault (stake.ak). Compounded so far: {m(v.compounded).main}</>}</td></tr>
             <tr><th>Eligibility gate</th><td>{v.threshold > 0 ? `${v.threshold}-of-${v.attesters.length} attesters relay a Midnight zero-knowledge proof made with a new private code every month` : 'off'}</td></tr>
             <tr><th>Midnight tag</th><td><code>{short(v.beneficiaryTag)}</code> (reveals nothing about the student)</td></tr>
           </tbody>

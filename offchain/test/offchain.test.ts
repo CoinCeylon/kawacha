@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { deserializeDatum, serializeData } from '@meshsdk/core';
-import { vaultScript, receiptScript, drawScript, fundScript, stakeScript, vaultAddress, vaultDatumToData, vaultDatumFromJson, fundDatumToData, fundDatumFromJson, vaultIdFor, redeemers, type VaultDatum, type FundDatum, type Blueprint } from '../src/index.js';
+import { vaultScript, receiptScript, drawScript, fundScript, stakeScript, vaultAddress, vaultDatumToData, vaultDatumFromJson, fundDatumToData, fundDatumFromJson, vaultIdFor, redeemers, ADA, USDM_MAINNET, unitOf, parseNetwork, type VaultDatum, type FundDatum, type Blueprint } from '../src/index.js';
 import { xmssKeygen, xmssSign, H } from '@kawacha/pq';
 import { cancelIntent } from '@kawacha/core';
 
@@ -59,7 +59,12 @@ describe('blueprint → scripts (offline)', () => {
 describe('datum + redeemer encoding', () => {
   it('vault datum round-trips through CBOR', () => {
     const cbor = serializeData(vaultDatumToData(sample), 'Mesh');
-    expect(vaultDatumFromJson(deserializeDatum(cbor))).toEqual(sample);
+    expect(vaultDatumFromJson(deserializeDatum(cbor))).toEqual({ ...sample, asset: ADA });
+  });
+  it('dollar vault datum keeps its stablecoin reference', () => {
+    const usd = { ...sample, asset: USDM_MAINNET };
+    expect(vaultDatumFromJson(deserializeDatum(serializeData(vaultDatumToData(usd), 'Mesh')))).toEqual(usd);
+    expect(unitOf(USDM_MAINNET)).toBe('c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad0014df105553444d');
   });
   it('2-of-3 council cancel redeemer carries two quantum-safe signatures (~4.7 KB)', () => {
     const msg = cancelIntent(sample.vaultId, '11'.repeat(28));
@@ -70,9 +75,18 @@ describe('datum + redeemer encoding', () => {
   });
   it('fund datum round-trips through CBOR', () => {
     const f: FundDatum = { manager: '0e'.repeat(28), vaultHash: 'aa'.repeat(28), perPeriod: 10_000_000n, periodMs: 2_592_000_000n, members: [{ vaultId: 'a1'.repeat(32), paid: 30_000_000n, joinedMs: 1_766_000_000_000n }] };
-    expect(fundDatumFromJson(deserializeDatum(serializeData(fundDatumToData(f), 'Mesh')))).toEqual(f);
+    expect(fundDatumFromJson(deserializeDatum(serializeData(fundDatumToData(f), 'Mesh')))).toEqual({ ...f, asset: ADA });
   });
 });
 
 // Filled in from the TypeScript implementation; receipt.ak asserts the same value.
 const VAULT_ID_FOR_SEED_0404_3 = '1898d2ff2487e4fc73336d0c607fd407ec569770208aa8d1b243c86484ac0bc4';
+
+describe('network guard (UniHack: testnet only)', () => {
+  it('defaults to preprod and refuses mainnet without the explicit acknowledgement', () => {
+    expect(parseNetwork(undefined)).toBe('preprod');
+    expect(parseNetwork('preview')).toBe('preview');
+    expect(() => parseNetwork('mainnet', {})).toThrow(/testnet-only/);
+    expect(parseNetwork('mainnet', { KAWACHA_ALLOW_MAINNET: 'I_UNDERSTAND_UNAUDITED_REAL_FUNDS' })).toBe('mainnet');
+  });
+});

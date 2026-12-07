@@ -20,6 +20,7 @@ use aiken/primitive/bytearray
 use cardano/address.{Script}
 use cardano/assets
 use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
+use kawacha/money
 use kawacha/types.{
   Close, Donate, Drip, Enroll, FundAction, FundDatum, Member, Remove, VaultDatum,
 }
@@ -44,6 +45,11 @@ validator fund {
     )
     let own_address = own_input.output.address
     let own_lovelace = assets.lovelace_of(own_input.output.value)
+    let own_amount = money.amount_of(
+      own_input.output.value,
+      d.asset_policy,
+      d.asset_name,
+    )
     expect
       list.count(
         self.inputs,
@@ -61,7 +67,8 @@ validator fund {
         when continuing is {
           [out] -> and {
               fund_datum(out) == d,
-              assets.lovelace_of(out.value) > own_lovelace,
+              money.amount_of(out.value, d.asset_policy, d.asset_name) > own_amount,
+              money.reserve_kept(d.asset_policy, out.value, own_lovelace),
             }
           _ -> False
         }
@@ -82,6 +89,7 @@ validator fund {
                 [Member { vault_id, paid: 0, joined_ms: now }],
               ),
             },
+            own_amount,
             own_lovelace,
           ),
         }
@@ -100,6 +108,7 @@ validator fund {
                 list.drop(d.members, index + 1),
               ),
             },
+            own_amount,
             own_lovelace,
           ),
         }
@@ -108,7 +117,11 @@ validator fund {
         expect Some(m) = list.at(d.members, index)
         let now = lower_bound_ms(self)
         let owed = entitled(d, m, now) - m.paid
-        let available = own_lovelace - reserve
+        let available = if money.is_ada(d.asset_policy) {
+          own_amount - reserve
+        } else {
+          own_amount
+        }
         let amount = if owed < available {
           owed
         } else {
@@ -131,9 +144,10 @@ validator fund {
                 },
               ),
             },
-            own_lovelace - amount,
+            own_amount - amount,
+            own_lovelace,
           ),
-          vault_receives(self, d.vault_hash, m.vault_id, amount),
+          vault_receives(self, d, m.vault_id, amount),
         }
       }
 
@@ -160,16 +174,22 @@ pub fn entitled(d: FundDatum, m: Member, now: Int) -> Int {
 /// (The vault's own TopUp rule adds it to the vault's schedule total.)
 fn vault_receives(
   self: Transaction,
-  vault_hash: ByteArray,
+  d: FundDatum,
   vault_id: ByteArray,
   amount: Int,
 ) -> Bool {
+  let vault_hash = d.vault_hash
   let is_target = fn(o: Output) {
     when (o.address.payment_credential, o.datum) is {
       (Script(h), InlineDatum(raw)) ->
         if h == vault_hash {
           expect vd: VaultDatum = raw
-          vd.vault_id == vault_id
+          and {
+            vd.vault_id == vault_id,
+            // the pool only feeds vaults holding the same asset
+            vd.asset_policy == d.asset_policy,
+            vd.asset_name == d.asset_name,
+          }
         } else {
           False
         }
@@ -184,7 +204,11 @@ fn vault_receives(
   is {
     ([vin], [vout]) -> and {
         vout.address == vin.output.address,
-        assets.lovelace_of(vout.value) >= assets.lovelace_of(vin.output.value) + amount,
+        money.amount_of(vout.value, d.asset_policy, d.asset_name) >= money.amount_of(
+          vin.output.value,
+          d.asset_policy,
+          d.asset_name,
+        ) + amount,
       }
     _ -> False
   }
@@ -199,12 +223,14 @@ fn fund_datum(out: Output) -> FundDatum {
 fn continues(
   continuing: List<Output>,
   expected: FundDatum,
-  min_lovelace: Int,
+  min_amount: Int,
+  own_lovelace: Int,
 ) -> Bool {
   when continuing is {
     [out] -> and {
         fund_datum(out) == expected,
-        assets.lovelace_of(out.value) >= min_lovelace,
+        money.amount_of(out.value, expected.asset_policy, expected.asset_name) >= min_amount,
+        money.reserve_kept(expected.asset_policy, out.value, own_lovelace),
         out.reference_script == None,
       }
     _ -> False
@@ -242,6 +268,8 @@ fn fd(members: List<Member>) -> FundDatum {
   FundDatum {
     manager,
     vault_hash: vhash,
+    asset_policy: #"",
+    asset_name: #"",
     per_period: 10 * ada,
     period_ms: 1000,
     members,
@@ -279,6 +307,8 @@ fn student_vault(id: ByteArray, total: Int) -> VaultDatum {
   VaultDatum {
     receipt_policy: #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     vault_id: id,
+    asset_policy: #"",
+    asset_name: #"",
     total,
     released: 0,
     tranche: 10 * ada,
@@ -468,6 +498,123 @@ test drip_pays_what_is_left_when_pool_runs_low() {
         pool_out(fd(paid(two_members(), 0, 7 * ada)), 2 * ada),
         vault_at(va, 19 * ada, 21 * ada),
       ],
+      [],
+    ),
+  )
+}
+
+// ---- dollar pool: donors give USD stablecoin, students receive dollars ----
+
+const usd_policy = #"c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad"
+
+const usd_name = #"0014df105553444d"
+
+const usd = 1_000_000
+
+fn usd_fd(members: List<Member>) -> FundDatum {
+  FundDatum {
+    ..fd(members),
+    asset_policy: usd_policy,
+    asset_name: usd_name,
+    per_period: 10 * usd,
+  }
+}
+
+fn with_usd(o: Output, dollars: Int) -> Output {
+  Output { ..o, value: assets.add(o.value, usd_policy, usd_name, dollars) }
+}
+
+fn usd_vault(id: ByteArray, total: Int) -> VaultDatum {
+  VaultDatum {
+    ..student_vault(id, total),
+    asset_policy: usd_policy,
+    asset_name: usd_name,
+  }
+}
+
+fn usd_vault_at(id: ByteArray, total: Int, dollars: Int) -> Output {
+  with_usd(
+    Output {
+      ..vault_at(id, total, 2 * ada),
+      datum: InlineDatum(usd_vault(id, total)),
+    },
+    dollars,
+  )
+}
+
+test usd_pool_drips_dollars_into_a_dollar_vault() {
+  let d = usd_fd(two_members())
+  fund.spend(
+    Some(d),
+    Drip { index: 0 },
+    pref(),
+    at(
+      2500,
+      [
+        transaction.Input {
+          output_reference: pref(),
+          output: with_usd(pool_out(d, 2 * ada), 100 * usd),
+        },
+        transaction.Input {
+          output_reference: OutputReference { ..pref(), output_index: 5 },
+          output: usd_vault_at(va, 12 * usd, 12 * usd),
+        },
+      ],
+      [
+        with_usd(
+          pool_out(usd_fd(paid(two_members(), 0, 30 * usd)), 2 * ada),
+          70 * usd,
+        ),
+        usd_vault_at(va, 42 * usd, 42 * usd),
+      ],
+      [],
+    ),
+  )
+}
+
+test usd_pool_cannot_feed_an_ada_vault_fails() fail {
+  // Paying "30" into an ADA vault would mix currencies: refused.
+  let d = usd_fd(two_members())
+  fund.spend(
+    Some(d),
+    Drip { index: 0 },
+    pref(),
+    at(
+      2500,
+      [
+        transaction.Input {
+          output_reference: pref(),
+          output: with_usd(pool_out(d, 2 * ada), 100 * usd),
+        },
+        vin(va),
+      ],
+      [
+        with_usd(
+          pool_out(usd_fd(paid(two_members(), 0, 30 * usd)), 2 * ada),
+          70 * usd,
+        ),
+        with_usd(vault_at(va, 42 * ada, 14 * ada), 30 * usd),
+      ],
+      [],
+    ),
+  )
+}
+
+test usd_pool_reserve_cannot_be_skimmed_fails() fail {
+  let d = usd_fd(two_members())
+  fund.spend(
+    Some(d),
+    Donate,
+    pref(),
+    at(
+      0,
+      [
+        transaction.Input {
+          output_reference: pref(),
+          output: with_usd(pool_out(d, 2 * ada), 100 * usd),
+        },
+      ],
+      [with_usd(pool_out(d, 1 * ada), 150 * usd)],
       [],
     ),
   )

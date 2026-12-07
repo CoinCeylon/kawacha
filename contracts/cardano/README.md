@@ -16,10 +16,14 @@ Aiken **v1.1.24** (`bash ../../scripts/setup-tools.sh`). Dependencies (stdlib v4
 
 ## Commands
 ```bash
-aiken check            # 65 tests (63 unit + 2 property); prints CPU/memory per test
+aiken check            # 83 tests (81 unit + 2 property); prints CPU/memory per test
 aiken check -m pq_     # just the post-quantum signature tests
 aiken build            # writes plutus.json (consumed by offchain/)
 ```
 
 ## Measured costs
 XMSS verify: ~1.1e9 CPU / ~3.4e6 mem. 2-of-3 council cancel: 2.30e9 / 7.11e6 (23% / 51% of limits). Social recovery: 2.25e9 / 6.99e6. Drip: 0.17e9. Compound rewards: 0.08e9. See `../../docs/QUANTUM_SECURITY.md`.
+
+### Asset-generic vaults (`lib/kawacha/money.ak`)
+
+`VaultDatum` and `FundDatum` carry `asset_policy` / `asset_name`: ADA is `#""`/`#""`, a stablecoin is its policy and name (mainnet USDM `c48cbb3d…47ad` / `0014df105553444d`). Every amount check uses `money.amount_of`; token vaults must also keep their ADA reserve (`money.reserve_kept`); the receipt policy rejects malformed asset references; the pool only feeds vaults holding the same asset.

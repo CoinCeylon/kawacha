@@ -17,6 +17,9 @@ export function Create() {
   const [monthly, setMonthly] = useState('30000');
   const [start, setStart] = useState(() => new Date().toISOString().slice(0, 10));
   const [study, setStudy] = useState(true);
+  // Steady dollars by default: school fees are in rupees, and a crypto price
+  // fall must not shrink a child's savings.
+  const [kind, setKind] = useState<'usd' | 'ada'>('usd');
   const [phrase] = useState(() => newRecoveryPhrase());
   const [wrote, setWrote] = useState(false);
   const [noGuardian, setNoGuardian] = useState(false);
@@ -31,7 +34,8 @@ export function Create() {
   const toLovelace = (rupees: string): bigint => {
     const s = rupees.replace(/[,\s]/g, '');
     if (!/^\d+$/.test(s) || s === '0') throw new Error('amount');
-    return price && price.price > 0n ? lkrToLovelace(BigInt(s), price.price) : parseAda(s);
+    const rate = kind === 'usd' ? price?.usdLkr ?? 0n : price?.price ?? 0n;
+    return rate > 0n ? lkrToLovelace(BigInt(s), rate) : parseAda(s);
   };
 
   let totalL = 0n;
@@ -75,6 +79,7 @@ export function Create() {
           ownerPhrase: noGuardian ? null : phrase,
           helpers: noGuardian ? [] : helpers.map((h) => ({ name: h.name.trim(), phrase: h.phrase })),
           guardianThreshold: needed,
+          asset: kind,
         });
         setLedger(r.ledger);
         save(r.ledger);
@@ -86,7 +91,7 @@ export function Create() {
     }, 50);
   };
 
-  const m = (l: bigint) => money(l, price, t);
+  const m = (l: bigint) => money(l, price, t, kind);
 
   return (
     <Card className="wizard">
@@ -120,6 +125,15 @@ export function Create() {
             <input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} />
           </label>
           {totalL > 0n && <p className="hint">≈ {m(totalL).sub}</p>}
+          <h2 className="mt">{t.qKeep}</h2>
+          <div className="keep-grid">
+            {(['usd', 'ada'] as const).map((k) => (
+              <button key={k} className={kind === k ? 'keep on' : 'keep'} onClick={() => setKind(k)} aria-pressed={kind === k}>
+                <b>{k === 'usd' ? t.keepUsd : t.keepAda}</b>
+                <span>{k === 'usd' ? t.keepUsdSub : t.keepAdaSub}</span>
+              </button>
+            ))}
+          </div>
         </>
       )}
 
@@ -220,7 +234,7 @@ export function Create() {
                 ? `🛡️ ${fmt(t.reviewCouncil, { n: needed, total: councilSize, names: [ownerName || '…', ...helpers.map((h) => h.name)].join(', ') })}`
                 : `🛡️ ${t.reviewGuardian}`}
           </p>
-          <p className="review">{t.reviewGrow}</p>
+          <p className="review">{kind === 'usd' ? t.reviewKeepUsd : t.reviewGrow}</p>
           <div className="summary-money"><Money {...m(totalL)} large /></div>
           {busy && <p className="busy">⏳ {t.making}</p>}
           {error && <p className="error">{error}</p>}

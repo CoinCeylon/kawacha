@@ -11,13 +11,17 @@
   "scripts": {
     "cli": "tsx src/cli.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "demo:preprod": "tsx src/preprod-demo.ts",
+    "test:e2e": "vitest run test/e2e.test.ts"
   },
   "dependencies": {
     "@kawacha/core": "1.0.0",
     "@kawacha/pq": "1.0.0",
     "@meshsdk/core": "1.9.1",
-    "@noble/hashes": "^2.4.0"
+    "@noble/hashes": "^2.4.0",
+    "@meshsdk/provider": "1.9.0-beta.101",
+    "@meshsdk/core-cst": "1.9.1"
   },
   "devDependencies": {
     "tsx": "^4.23.15",
