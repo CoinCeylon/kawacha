@@ -72,15 +72,23 @@ ATTESTER_INDEX=1 ATTESTER_SEED_HEX=<hex32> PORT=8788 npm start -w services/attes
 
 The attester reads each vault's tag from Cardano itself, so a claimant cannot lie about it.
 
-## 3. Midnight (Preview)
+## 3. Midnight (Preview, ledger 9)
 
-1. Follow the official environment setup (proof server in Docker, a Midnight wallet with tNIGHT and registered DUST).
-2. `cd contracts/midnight && compact compile +0.36.1 src/kawacha_eligibility.compact managed/kawacha_eligibility` (full build with ZK keys; `--skip-zk` for fast iteration).
-3. Deploy with Midnight.js using `src/witnesses.ts`; constructor args `(term, maxIncomeBand)`.
-4. Point attesters at the indexer: `MIDNIGHT_INDEXER_URL=…/api/v4/graphql MIDNIGHT_CONTRACT_ADDRESS=<address>`.
+**One click:** GitHub → Actions → **Midnight Preview deploy** → Run workflow. GitHub's Linux machine compiles the contract with ZK keys (Compact 0.36.1), starts proof server 9.0.2, funds a wallet from the Preview faucet, registers DUST, deploys, issues a credential, runs a real zero-knowledge `proveEligibility`, logs an access, and commits `docs/midnight-deployment.json`.
+
+Local alternative (Linux/macOS/WSL + Docker): `contracts/midnight/deploy/README.md`.
+
+## 4. Use the app on real Cardano (Live mode)
+
+1. Install **Lace**, switch it to **Preprod**, and get test ADA from the faucet.
+2. In Lace: **Settings → Collateral → Set collateral** (5 ADA). Smart-contract transactions need it.
+3. Open the app → **Use real Cardano** → pick your wallet.
+4. **Get $1,000 test dollars** → **Lock it on Cardano** (dollars, 2 helpers, demo speed) → write down the words → **Claim** → **Add** → **Stop** (two people's words).
+
+Every action opens in the explorer. No wallet? **Use the in-browser sandbox**: a local Cardano emulator where Scalus runs every Plutus script in your browser.
 
 ## Honest status
 
 - **Cardano:** done. All 16 story steps are confirmed on Preprod (`docs/DEPLOYMENTS.md`), and the same builders run on the Scalus emulator in CI. Four real-network issues were found and fixed along the way (see `SECURITY_LOG.md` and the commit history).
-- **Midnight:** the circuits compile and are tested with the Compact runtime. Deployment and the indexer adapter (`IndexerSource`) still need validating on Midnight Preview. Until then the live demo's attesters check eligibility locally.
+- **Midnight:** the circuits compile with the ledger 9 toolchain and pass 10 tests on the Compact runtime. The Preview deploy script is typechecked against Midnight.js 5.0.1, and one click on GitHub Actions deploys and proves. The attester's `IndexerSource` reads the same indexer API (v4).
 - **Mainnet:** deliberately disabled. Turning it on is a one-line config change after an audit (`KAWACHA_NETWORK=mainnet` plus the acknowledgement variable). USDM's mainnet policy id is built in.

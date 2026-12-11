@@ -1,7 +1,7 @@
 {
   "name": "@kawacha/app",
   "version": "1.0.0",
-  "description": "Kawacha web app — big-button, trilingual (සිංහල / தமிழ் / English) savings vaults with an in-browser tech explorer",
+  "description": "Kawacha web app \u2014 big-button, trilingual (\u0dc3\u0dd2\u0d82\u0dc4\u0dbd / \u0ba4\u0bae\u0bbf\u0bb4\u0bcd / English) savings vaults with an in-browser tech explorer",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -14,13 +14,18 @@
     "@kawacha/core": "1.0.0",
     "@kawacha/pq": "1.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@kawacha/offchain": "1.0.0",
+    "@meshsdk/core": "1.9.1",
+    "@meshsdk/core-cst": "1.9.1",
+    "@meshsdk/provider": "1.9.0-beta.101"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vite-plugin-node-polyfills": "^0.24.0"
   }
 }

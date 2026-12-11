@@ -1,0 +1,74 @@
+# Deploys the Kawacha eligibility contract to Midnight PREVIEW (ledger 9) and
+# runs a real zero-knowledge eligibility proof on it. One click, nothing to
+# install locally:  GitHub → Actions → "Midnight Preview deploy" → Run workflow.
+#
+# The result (contract address + transaction ids) is committed to
+# docs/midnight-deployment.json and shown in the run summary.
+# Optional repo secret MIDNIGHT_SEED (hex) reuses one funded wallet across runs.
+name: Midnight Preview deploy
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Install Compact toolchain 0.36.1 (ledger 9)
+        run: |
+          mkdir -p tools/bin && cd tools
+          curl -fsSL -o compactc.zip https://github.com/midnightntwrk/compact/releases/download/compactc-v0.36.1/compactc_v0.36.1_x86_64-unknown-linux-musl.zip
+          mkdir -p compactc && (cd compactc && unzip -qo ../compactc.zip)
+          printf '#!/usr/bin/env bash\nexec "%s/compactc/compactc" "$@"\n' "$PWD" > bin/compactc && chmod +x bin/compactc
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+
+      - name: Compile the contract WITH zero-knowledge keys
+        working-directory: contracts/midnight
+        run: |
+          compactc --version
+          compactc src/kawacha_eligibility.compact managed/kawacha_eligibility
+          ls managed/kawacha_eligibility/keys
+
+      - name: Start the proof server 9.0.2
+        run: |
+          docker run -d --name proof-server -p 127.0.0.1:6300:6300 midnightntwrk/proof-server:9.0.2
+          for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/6300) 2>/dev/null && echo "proof server up" && exit 0; sleep 5; done
+          docker logs proof-server; exit 1
+
+      - name: Install the Midnight.js 5 deploy tools
+        working-directory: contracts/midnight/deploy
+        run: npm install --no-audit --no-fund
+
+      - name: Deploy and prove on Midnight Preview
+        working-directory: contracts/midnight/deploy
+        env:
+          MIDNIGHT_SEED: ${{ secrets.MIDNIGHT_SEED }}
+        run: npm run deploy
+
+      - name: Proof server logs (on failure)
+        if: failure()
+        run: docker logs proof-server | tail -100
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f docs/midnight-deployment.json ]; then
+            { echo '## Kawacha on Midnight Preview'; echo; echo '```json'; cat docs/midnight-deployment.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit the deployment record
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/midnight-deployment.json
+          git commit -m "Midnight Preview deployment record" || echo "nothing to commit"
+          git push

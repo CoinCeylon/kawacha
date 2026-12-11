@@ -19,3 +19,17 @@ compact compile +0.36.1 src/kawacha_eligibility.compact managed/kawacha_eligibil
 npm test -w contracts/midnight                                                   # 10 tests on the real compiled circuits
 ```
 The compiled output in `managed/` is committed so the tests and the attester run without the compiler.
+
+## Deploy to Midnight Preview (ledger 9)
+
+**One click:** GitHub → **Actions** → **Midnight Preview deploy** → **Run workflow**. GitHub's Linux machine compiles the contract with ZK keys, starts proof server 9.0.2, gets tNIGHT from the Preview faucet, registers DUST, and then:
+
+1. deploys the contract,
+2. issues one student credential,
+3. runs a **real zero-knowledge `proveEligibility`** from the student's private state,
+4. writes a public access-log entry,
+5. reads the public ledger back and checks that the eligibility record is there.
+
+The contract address and transaction ids are committed to `docs/midnight-deployment.json`.
+
+**On your own Linux/macOS/WSL machine:** see [deploy/README.md](deploy/README.md).

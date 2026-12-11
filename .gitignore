@@ -7,3 +7,7 @@ tools/
 .DS_Store
 contracts/cardano/build/
 coverage/
+contracts/midnight/deploy/managed/
+contracts/midnight/deploy/src/
+contracts/midnight/deploy/.preview-wallet-seed
+contracts/midnight/deploy/midnight-level-db/

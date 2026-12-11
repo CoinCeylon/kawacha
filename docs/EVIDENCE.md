@@ -1,6 +1,6 @@
 # Evidence of demand
 
-Filled in by the team from the conversations in [PILOT_KIT.md](PILOT_KIT.md). Names are shown only with permission. Letters and screenshots go in `docs/evidence/`.
+Filled in by the team from pilot conversations. Names are shown only with permission. Letters and screenshots go in `docs/evidence/`.
 
 ## Institutions
 

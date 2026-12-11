@@ -9,6 +9,7 @@ import { Boxes } from './components/VaultCard';
 import { Receive } from './components/Receive';
 import { Explore } from './components/Explore';
 import { School } from './components/School';
+import { LiveMode } from './components/LiveMode';
 
 const MONTH = 30 * 86_400_000;
 
@@ -56,7 +57,7 @@ export function App() {
           ))}
         </div>
       </header>
-      <div className="mode-banner">🧪 {t.practice}</div>
+      {screen.name === 'live' ? <div className="mode-banner live-banner">🔗 {t.liveBanner}</div> : <div className="mode-banner">🧪 {t.practice}</div>}
       <main>
         {screen.name !== 'home' && (
           <button className="back-link" onClick={() => go({ name: 'home' })}>← {t.back}</button>
@@ -67,7 +68,9 @@ export function App() {
         {screen.name === 'receive' && <Receive />}
         {screen.name === 'explore' && <Explore />}
         {screen.name === 'school' && <School />}
+        {screen.name === 'live' && <LiveMode />}
       </main>
+      {screen.name !== 'live' && (
       <footer className="time-travel">
         <label>
           ⏩ {t.timeTravel}: <b>{months}</b> {t.months}
@@ -85,6 +88,7 @@ export function App() {
         </label>
         <button className="link" onClick={() => { const l = emptyLedger(); setLedger(l); save(l); go({ name: 'home' }); }}>{t.reset}</button>
       </footer>
+      )}
     </Ctx.Provider>
   );
 }

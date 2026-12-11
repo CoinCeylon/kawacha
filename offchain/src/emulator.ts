@@ -14,7 +14,6 @@
  */
 import { OfflineFetcher } from '@meshsdk/provider';
 import { OfflineEvaluatorScalus, deserializeTx } from '@meshsdk/core-cst';
-import { randomBytes } from 'node:crypto';
 import { DEFAULT_V1_COST_MODEL_LIST, DEFAULT_V2_COST_MODEL_LIST, DEFAULT_V3_COST_MODEL_LIST, type IEvaluator, type IFetcher, type UTxO, type Asset } from '@meshsdk/core';
 
 /** Preprod / mainnet protocol parameter. */
@@ -46,7 +45,7 @@ export class Emulator {
   /** Give an address some value out of thin air (a faucet). */
   fund(address: string, amount: Asset[], tag = 'faucet'): UTxO {
     void tag;
-    const txHash = randomBytes(32).toString('hex');
+    const txHash = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const u: UTxO = { input: { txHash, outputIndex: 0 }, output: { address, amount } };
     this.utxos.set(this.key(txHash, 0), u);
     this.sync();

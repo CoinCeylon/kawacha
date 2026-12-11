@@ -448,7 +448,7 @@ export async function buildDrip(ctx: Ctx, fundUtxo: UTxO, d: FundDatum, index: n
  * "tUSD" (6 decimals) under a one-signature native script owned by the demo
  * wallet. The vault code is identical for real USDM: only the AssetRef changes.
  */
-export const TEST_DOLLAR_NAME = Buffer.from('tUSD').toString('hex');
+export const TEST_DOLLAR_NAME = '74555344'; // hex of "tUSD"
 
 export function testDollar(ownerAddress: string): AssetRef & { script: string } {
   const script = ForgeScript.withOneSignature(ownerAddress);

@@ -1,0 +1,23 @@
+{
+  "name": "@kawacha/midnight-deploy",
+  "private": true,
+  "type": "module",
+  "description": "Deploys the Kawacha eligibility contract to Midnight Preview (ledger 9). Kept out of the workspaces so the main install stays light.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "deploy": "node copy-contract.mjs && tsx deploy-preview.ts",
+    "typecheck": "node copy-contract.mjs && tsc -p ."
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-js": "3.0.2",
+    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
+    "@midnight-ntwrk/midnight-js-types": "5.0.1",
+    "@midnight-ntwrk/testkit-js": "5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3"
+  }
+}
