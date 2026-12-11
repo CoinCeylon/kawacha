@@ -17,6 +17,9 @@ import { OfflineEvaluatorScalus, deserializeTx } from '@meshsdk/core-cst';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_V1_COST_MODEL_LIST, DEFAULT_V2_COST_MODEL_LIST, DEFAULT_V3_COST_MODEL_LIST, type IEvaluator, type IFetcher, type UTxO, type Asset } from '@meshsdk/core';
 
+/** Preprod / mainnet protocol parameter. */
+export const COINS_PER_UTXO_BYTE = 4310n;
+
 export class Emulator {
   readonly fetcher = new OfflineFetcher('preprod');
   readonly evaluator: IEvaluator;
@@ -73,6 +76,14 @@ export class Emulator {
       if (!this.utxos.has(k)) throw new Error(`${label}: input ${k} missing or already spent`);
     }
     for (const i of body.inputs().values()) this.utxos.delete(this.key(String(i.transactionId()), Number(i.index())));
+    // Ledger rule (Babbage+): every output must hold at least
+    // (160 + serialized size) × coinsPerUTxOByte lovelace.
+    body.outputs().forEach((o, idx) => {
+      const minAda = BigInt(160 + o.toCbor().length / 2) * COINS_PER_UTXO_BYTE;
+      if (o.toCore().value.coins < minAda) {
+        throw new Error(`${label}: output ${idx} holds ${o.toCore().value.coins} lovelace, below the ledger minimum ${minAda} (BabbageOutputTooSmallUTxO)`);
+      }
+    });
     body.outputs().forEach((o, idx) => {
       const out = o.toCore();
       const amount: Asset[] = [{ unit: 'lovelace', quantity: out.value.coins.toString() }];

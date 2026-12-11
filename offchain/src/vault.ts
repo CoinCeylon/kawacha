@@ -6,10 +6,12 @@
 import {
   ForgeScript,
   MeshTxBuilder,
+  getOutputMinLovelace,
   SLOT_CONFIG_NETWORK,
   slotToBeginUnixTime,
   resolveScriptHash,
   type Asset,
+  type Protocol,
   deserializeAddress,
   unixTimeToEnclosingSlot,
   type IEvaluator,
@@ -46,6 +48,8 @@ export interface Ctx {
   walletUtxos: UTxO[];
   changeAddress: string;
   collateral: UTxO;
+  /** live network protocol parameters (fees, min-UTxO); Mesh defaults when omitted */
+  params?: Partial<Protocol>;
 }
 
 const slotCfg = (n: Network) => SLOT_CONFIG_NETWORK[n];
@@ -91,11 +95,33 @@ function lowerBound(ctx: Ctx, nowMs: bigint) {
 }
 
 function builder(ctx: Ctx): MeshTxBuilder {
-  return new MeshTxBuilder({ fetcher: ctx.fetcher, evaluator: ctx.evaluator, verbose: false });
+  return new MeshTxBuilder({ fetcher: ctx.fetcher, evaluator: ctx.evaluator, params: ctx.params, verbose: false });
+}
+
+/**
+ * Lift every output to the ledger's minimum ADA for its size:
+ * (160 + serialized bytes) × coinsPerUTxOByte. Token vaults and pools carry
+ * a large inline datum (the quantum-safe council keys), so a fixed 2 ADA
+ * reserve is not enough. The validators only demand "at least", so adding
+ * ADA from the wallet is always accepted.
+ */
+function ensureMinAda(b: MeshTxBuilder, ctx: Ctx): MeshTxBuilder {
+  const mb = b as unknown as { queueAllLastItem: () => void; meshTxBuilderBody: { outputs: Parameters<typeof getOutputMinLovelace>[0][] } };
+  mb.queueAllLastItem();
+  const perByte = ctx.params?.coinsPerUtxoSize ?? 4310;
+  for (const o of mb.meshTxBuilderBody.outputs) {
+    for (let pass = 0; pass < 2; pass++) {
+      const min = getOutputMinLovelace(o, perByte);
+      const l = o.amount.find((a) => a.unit === 'lovelace' || a.unit === '');
+      if (!l) o.amount.unshift({ unit: 'lovelace', quantity: min.toString() });
+      else if (BigInt(l.quantity) < min) l.quantity = min.toString();
+    }
+  }
+  return b;
 }
 
 function finish(b: MeshTxBuilder, ctx: Ctx): Promise<string> {
-  return b
+  return ensureMinAda(b, ctx)
     .txInCollateral(ctx.collateral.input.txHash, ctx.collateral.input.outputIndex, ctx.collateral.output.amount, ctx.collateral.output.address)
     .changeAddress(ctx.changeAddress)
     .selectUtxosFrom(ctx.walletUtxos)
@@ -304,6 +330,9 @@ export async function buildCouncilCancel(ctx: Ctx, vaultUtxo: UTxO, d: VaultDatu
   const vested = vestedAt({ ...d }, lb.ms);
   const unvested = d.total - vested;
   const closing = vested <= d.released;
+  if (!closing && unvested <= 0n) {
+    throw new Error('nothing left to stop: every coin in this vault has already vested to the beneficiary (the contract protects it, even from the council)');
+  }
   let b = spendVault(builder(ctx), ctx, vaultUtxo, redeemers.cancel(dest, sigs))
     .invalidBefore(lb.slot)
     .invalidHereafter(slot(ctx, nowMs + 600_000n));

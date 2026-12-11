@@ -40,7 +40,7 @@ describe('all 16 Kawacha transactions on the emulator', () => {
 });
 
 describe('attacks are rejected by the on-chain scripts', () => {
-  async function councilVault() {
+  async function councilVault(startMs = BigInt(Date.now()) - 90_000n) {
     const { em, chain, ctxNow, addr } = await emulatorChain({ quiet: true });
     const P = [newRecoveryPhrase(), newRecoveryPhrase(), newRecoveryPhrase()];
     const ctx = ctxNow();
@@ -50,7 +50,7 @@ describe('attacks are rejected by the on-chain scripts', () => {
       beneficiaryAddress: addr,
       total: 60_000_000n,
       tranche: 10_000_000n,
-      startMs: BigInt(Date.now()) - 90_000n,
+      startMs,
       periodMs: 60_000n,
       mode: 0,
       guardians: keys.map(guardianFromKey),
@@ -74,5 +74,12 @@ describe('attacks are rejected by the on-chain scripts', () => {
     await expect(
       buildCouncilCancel(ctxNow(), utxo, forged, [{ index: 0, key: thief }, { index: 1, key: thief }], addr),
     ).rejects.toThrow();
+  }, 60_000);
+
+  it('once everything has vested, even the council cannot take it back', async () => {
+    const { ctxNow, keys, utxo, d, addr } = await councilVault(BigInt(Date.now()) - 3_600_000n);
+    await expect(
+      buildCouncilCancel(ctxNow(), utxo, d, [{ index: 0, key: keys[0]! }, { index: 1, key: keys[1]! }], addr),
+    ).rejects.toThrow(/nothing left to stop/);
   }, 60_000);
 });

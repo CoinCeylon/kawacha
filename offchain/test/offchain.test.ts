@@ -102,3 +102,49 @@ describe('chain provider (Blockfrost closed new sign-ups → Koios by default)',
     expect(() => makeProvider('preprod', { KAWACHA_PROVIDER: 'maestro' })).toThrow();
   });
 });
+
+describe('Koios cost models', () => {
+  it('maps Koios cost_models to Mesh [V1, V2, V3] lists and rejects malformed data', async () => {
+    const { costModelsFromKoios } = await import('../src/provider.js');
+    expect(costModelsFromKoios({ PlutusV1: [1, 2], PlutusV2: [3], PlutusV3: [4, 5, 6] })).toEqual([[1, 2], [3], [4, 5, 6]]);
+    expect(costModelsFromKoios('{"PlutusV1":[1],"PlutusV2":[2],"PlutusV3":[3]}')).toEqual([[1], [2], [3]]);
+    expect(costModelsFromKoios({ 'plutus:v1': [7], 'plutus:v2': [8], 'plutus:v3': [9] })).toEqual([[7], [8], [9]]);
+    expect(() => costModelsFromKoios({ PlutusV1: { a: 1 }, PlutusV2: [1], PlutusV3: [1] })).toThrow();
+  });
+});
+
+describe('provider cache (faucet batch transactions are too big to re-fetch)', () => {
+  it('answers known UTxOs locally, without touching the network', async () => {
+    const { makeProvider } = await import('../src/provider.js');
+    const prov = makeProvider('preprod', {});
+    const u = { input: { txHash: 'fa'.repeat(32), outputIndex: 7 }, output: { address: 'addr_test1xyz', amount: [{ unit: 'lovelace', quantity: '10000000000' }] } };
+    prov.remember([u]);
+    expect(await prov.fetcher.fetchUTxOs('fa'.repeat(32), 7)).toEqual([u]);
+    expect(await prov.fetcher.fetchUTxOs('fa'.repeat(32))).toEqual([u]);
+    expect(typeof (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest).toBe('function');
+  });
+});
+
+describe('execution budget safety margin', () => {
+  it('adds 5% (+constant) and never exceeds the protocol limits', async () => {
+    const { withMargin } = await import('../src/provider.js');
+    const [a] = withMargin([{ tag: 'SPEND', index: 0, budget: { mem: 7_160_000, steps: 2_290_000_000 } }]);
+    expect(a!.budget.steps).toBe(Math.ceil(2_290_000_000 * 1.05) + 1_000_000);
+    expect(a!.budget.mem).toBe(Math.ceil(7_160_000 * 1.05) + 10_000);
+    const [b] = withMargin([{ tag: 'SPEND', index: 0, budget: { mem: 13_900_000, steps: 9_900_000_000 } }]);
+    expect(b!.budget).toEqual({ mem: 14_000_000, steps: 10_000_000_000 });
+  });
+});
+
+describe('error classification (a lost reply must never look like a rejection)', () => {
+  it('reads circular errors and separates script failures, ledger rejections and network trouble', async () => {
+    const { errorText, isScriptFailure, isLedgerRejection } = await import('../src/provider.js');
+    const circ: Record<string, unknown> = { a: 1 };
+    circ.self = circ;
+    expect(typeof errorText(circ)).toBe('string');
+    expect(isScriptFailure(new Error('{"code":3010,"message":"Some scripts of the transactions terminated with error(s)."}'))).toBe(true);
+    expect(isLedgerRejection(new Error('{"tag":"TxSubmitFail","error":["ConwayUtxowFailure (...)"]}'))).toBe(true);
+    const net = new TypeError('Converting circular structure to JSON');
+    expect(isScriptFailure(net) || isLedgerRejection(net)).toBe(false);
+  });
+});

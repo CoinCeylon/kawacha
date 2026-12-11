@@ -33,6 +33,14 @@ expect list.length(guardians) == list.length(d.guardians)
 
 **Found by** the first emulator run. **Fix:** every builder now uses `lowerBound()`, which returns the slot *and* its exact start time. The attester signs `claimPeriod(ctx, d)`, computed the same way.
 
+## 2026-12-12 · MEDIUM · dollar vault output below the ledger's minimum ADA — fixed
+
+**What.** Dollar vaults kept a fixed 2 ADA reserve. A vault output carries the token *and* a large inline datum (three guardians' quantum-safe keys), and the ledger needs `(160 + bytes) × 4310` lovelace for that: 2.73 ADA. Cardano Preprod rejected the transaction (`BabbageOutputTooSmallUTxO`). No funds were at risk; the vault simply could not be created.
+
+**How we found it.** Live on Preprod. The emulator had not modelled the min-UTxO rule.
+
+**Fix.** Every builder now raises each output to the ledger minimum for its size. The validators only require "at least", so extra ADA is always accepted. The emulator now enforces the same ledger rule, and the 16-transaction CI story reproduced the failure before the fix.
+
 ## Rules of the road
 
 - Testnet only. `KAWACHA_NETWORK=mainnet` is refused unless `KAWACHA_ALLOW_MAINNET=I_UNDERSTAND_UNAUDITED_REAL_FUNDS` is set, and that should happen only after an external audit.

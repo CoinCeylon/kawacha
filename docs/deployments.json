@@ -1,0 +1,101 @@
+{
+  "network": "preprod",
+  "steps": [
+    {
+      "label": "ADA vault created · 2-of-3 quantum-safe council · auto-staked",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "bd0d43cb9cf93d2e38cdcd07758b2dd9df005065a978a1576560416c52efb189"
+    },
+    {
+      "label": "Private claim (2-of-3 attesters) · 30 ADA",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "5417011bdd8a5b6357626f2eaeafce122a9ddfc36998958f93f0f359df3f847f"
+    },
+    {
+      "label": "Top-up 5 ADA (family / donor)",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "672ba86c9792c73f9203d1d59b21e04e2fd476f977caed4be53df7af53422474"
+    },
+    {
+      "label": "Compound staking rewards",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "skipped": "no rewards yet (they start after ~2 epochs); run `cli compound` later"
+    },
+    {
+      "label": "Receipt holder re-delegates the vault stake",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "92138b1f17e5fa6ada7a0cf77fe7171b83ec16b7bda164ca5dddcf07a26d9978"
+    },
+    {
+      "label": "Guardian rotates own XMSS key (1 signature)",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "903bebc6801e3a5c53c31a5497be86cb7ddafe1711626fd29ef7c24545c2b6d9"
+    },
+    {
+      "label": "Social recovery: 2 helpers replace the owner’s lost key",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "92cffd8e198292e47138bff5c4a2f809beafc2c40f45afa5d7c612a067c82ffd"
+    },
+    {
+      "label": "Quantum-safe 2-of-3 council stops the vault (XMSS verified on-chain)",
+      "part": "ada",
+      "at": "2026-12-11T20:00:00Z",
+      "hash": "c6ab92f91235b6e81a9e3faf91f68b49fee4498e28dec93d583a34dfe099911e"
+    },
+    {
+      "label": "Minted 5,000 test dollars (Preprod stand-in for USDM)",
+      "hash": "11e4404554e922ba4cfb7a26c9156c36e4a86651b9f06a4baeee6a0d9b0eeb81",
+      "part": "dollars",
+      "at": "2026-12-11T20:27:26.413Z"
+    },
+    {
+      "label": "Dollar vault created · $1,000, $100 a month",
+      "hash": "7d73aafb32845bceddfa981fe3624e0604a707e74f522537f233adf1acda6a27",
+      "part": "dollars",
+      "at": "2026-12-11T20:27:45.970Z"
+    },
+    {
+      "label": "Dollar claim · $200",
+      "hash": "79b4db113d77781d905bd7de57f2fff9744682e9738dc34923a26eb8025d294f",
+      "part": "dollars",
+      "at": "2026-12-11T20:28:57.430Z"
+    },
+    {
+      "label": "Dollar donor pool created · $10 per student per month",
+      "hash": "3dcd9a7ab4fd586f55f5a889f9e3b5346cd5d90c71052ffa3bdf1949096b2717",
+      "part": "dollars",
+      "at": "2026-12-11T20:29:24.150Z"
+    },
+    {
+      "label": "Donor gives $50 to the pool",
+      "hash": "d9bfca1bd6769d1ad804e0e740c9ff796a24882cf8df2e48a6405a51b5babd56",
+      "part": "dollars",
+      "at": "2026-12-11T20:29:33.219Z"
+    },
+    {
+      "label": "Manager enrolls the student vault",
+      "hash": "49b5e876a103f720c7b88930e0f0fa20976aecbdf7372730848ea85305090c05",
+      "part": "dollars",
+      "at": "2026-12-11T20:29:49.177Z"
+    },
+    {
+      "label": "Monthly drip · $10 from pool into the vault",
+      "hash": "f22a5580d23f3b89dc6263a6ecad5816e294261f7b4fe104b92ff02b0cd7282d",
+      "part": "dollars",
+      "at": "2026-12-11T20:30:41.905Z"
+    },
+    {
+      "label": "Council stops the dollar vault · unvested dollars go home",
+      "hash": "8d56bd9a3d10def16af6067b6294748ace84cd9afd3ccb96f159f2315f499a46",
+      "part": "dollars",
+      "at": "2026-12-11T20:31:16.789Z"
+    }
+  ]
+}

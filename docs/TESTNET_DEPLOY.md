@@ -10,7 +10,7 @@ npm test -w offchain       # builds all 16 story transactions; Scalus runs every
 
 ## 1. One command on Preprod (recommended for the submission)
 
-1. **Wallet:** in Lace or Eternl, switch to **Preprod**, create a **new** wallet, and get ~150 test ADA from the [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). Most of it comes back; the run costs a few ADA in fees.
+1. **Wallet:** in Lace or Eternl, switch to **Preprod**, create a **new** wallet, and get test ADA from the [faucet] (≥ 400; one faucet request gives far more)(https://docs.cardano.org/cardano-testnets/tools/faucet). Most of it comes back; the run costs a few ADA in fees.
 2. **No API key needed.** Chain data comes from [Koios](https://koios.rest) (community-run, free public tier). Blockfrost closed new registrations and its Preprod API ends on 30 Dec 2026. Existing Blockfrost users can still set `KAWACHA_PROVIDER=blockfrost` and `BLOCKFROST_PROJECT_ID`.
 3. `cp .env.example .env`, then fill `WALLET_MNEMONIC` with the test wallet's words. Never use a real wallet.
 4. `npm run cli -w offchain -- address` prints the wallet address. Send faucet ADA there.
@@ -18,7 +18,7 @@ npm test -w offchain       # builds all 16 story transactions; Scalus runs every
 
 Script evaluation uses the provider's node (Koios → Ogmios). If that endpoint is unavailable, the local **Scalus** Plutus VM evaluates instead (the same one CI uses). Either way, the Cardano node re-checks every script when the transaction is submitted.
 
-The script runs the same 16 transactions as the emulator test. A "month" lasts 1 minute so everything finishes in about 10 minutes:
+The script runs the same 16 transactions as the emulator test. A "month" lasts 5 minutes: the vaults must still hold unvested money when the council acts at the end. The run takes about 25 minutes:
 
 | # | Transaction |
 |---|---|
@@ -35,6 +35,8 @@ The script runs the same 16 transactions as the emulator test. A "month" lasts 1
 | 11 | Dollar claim |
 | 12–15 | Dollar donor pool: create, donate, enroll, monthly drip |
 | 16 | Council stops the dollar vault |
+
+Every confirmed transaction is saved at once to `docs/deployments.json`, so a dropped connection never loses proof. Run one half at a time with `--part ada` or `--part dollars` (pnpm: `pnpm demo:preprod --part dollars`); a single part keeps the other part's saved steps.
 
 When it finishes it writes **`docs/DEPLOYMENTS.md`** with a cexplorer link for every transaction. Commit that file: it is the "working testnet demo" proof.
 

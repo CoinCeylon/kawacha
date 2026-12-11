@@ -3,8 +3,8 @@
  * Koios (default, no key) or Blockfrost + a Mesh wallet from a TEST mnemonic in .env.
  */
 import { readFileSync, existsSync } from 'node:fs';
-import { MeshWallet, type UTxO } from '@meshsdk/core';
-import { makeProvider } from './provider.js';
+import { MeshWallet, resolveTxHash, type UTxO } from '@meshsdk/core';
+import { errorText, isLedgerRejection, makeProvider } from './provider.js';
 import type { Blueprint } from './blueprint.js';
 import type { Ctx } from './vault.js';
 import type { Chain } from './flows.js';
@@ -32,7 +32,7 @@ export async function liveSession(log: (m: string) => void = console.log) {
   if (!mnemonic || mnemonic.includes('word1')) throw new Error('set WALLET_MNEMONIC in .env (see .env.example) — a TEST wallet only');
   const info = NETWORKS[network];
   const prov = makeProvider(network, process.env, log);
-  const provider = prov.fetcher;
+  const provider = prov.raw;
   const wallet = new MeshWallet({
     networkId: info.id,
     fetcher: provider,
@@ -66,9 +66,10 @@ export async function liveSession(log: (m: string) => void = console.log) {
   const ensureCollateral = async () => {
     collateral = collateral ?? (await pickCollateral());
     if (collateral) return collateral;
+    prov.remember(await provider.fetchAddressUTxOs(address));
     log('· creating a 5 ADA collateral output for script transactions');
     const { MeshTxBuilder } = await import('@meshsdk/core');
-    const tx = await new MeshTxBuilder({ fetcher: prov.fetcher })
+    const tx = await new MeshTxBuilder({ fetcher: prov.fetcher, params })
       .txOut(address, [{ unit: 'lovelace', quantity: '5000000' }])
       .changeAddress(address)
       .selectUtxosFrom(await provider.fetchAddressUTxOs(address))
@@ -80,6 +81,21 @@ export async function liveSession(log: (m: string) => void = console.log) {
     return collateral;
   };
 
+  // Fees and min-UTxO from the live chain (Mesh defaults if the call fails).
+  let params: Ctx['params'];
+  try {
+    params = await provider.fetchProtocolParameters(Number.NaN);
+  } catch {
+    log('· could not read protocol parameters; using Mesh defaults');
+  }
+  try {
+    await (provider as { fetchCostModels?: () => Promise<unknown> }).fetchCostModels?.();
+  } catch (e) {
+    // Mesh's built-in defaults may differ from the live network, and the node
+    // then rejects every script tx (ScriptIntegrityHashMismatch). Stop early.
+    throw new Error(`could not read Plutus cost models from the chain: ${String((e as Error)?.message ?? e)}`);
+  }
+
   const ctx = async (): Promise<Ctx> => {
     const col = await ensureCollateral();
     const walletUtxos = (await provider.fetchAddressUTxOs(address)).filter(
@@ -87,22 +103,63 @@ export async function liveSession(log: (m: string) => void = console.log) {
     );
     // Largest first: the first UTxO seeds the vault id.
     walletUtxos.sort((a, b) => (lovelace(b) > lovelace(a) ? 1 : -1));
-    return { blueprint, network, fetcher: prov.fetcher, evaluator: prov.evaluator, walletUtxos, changeAddress: address, collateral: col };
+    prov.remember([...walletUtxos, col]);
+    return { blueprint, network, fetcher: prov.fetcher, evaluator: prov.evaluator, walletUtxos, changeAddress: address, collateral: col, params };
+  };
+
+  /** Is the transaction already on chain? (Checked before any resubmission.) */
+  const landed = async (hash: string, tries: number) => {
+    for (let i = 0; i < tries; i++) {
+      try {
+        if ((await provider.fetchUTxOs(hash)).length > 0) return true;
+      } catch {
+        /* not indexed yet */
+      }
+      await sleep(5000);
+    }
+    return false;
   };
 
   const submit = async (tx: string, label: string) => {
     const signed = await wallet.signTx(tx, true);
-    const hash = await wallet.submitTx(signed);
+    // The hash is known before sending, so a lost reply never means a lost tx.
+    const hash = resolveTxHash(signed);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await prov.submitter.submitTx(signed);
+        break;
+      } catch (e) {
+        if (await landed(hash, 12)) break; // the reply was lost, the tx was not
+        if (isLedgerRejection(e)) throw new Error(`${label}: the node rejected the transaction: ${errorText(e).slice(0, 600)}`);
+        if (attempt >= 4) throw new Error(`${label}: could not reach the network after 4 tries (${errorText(e).slice(0, 120)})`);
+        log(`  … ${label}: network trouble while sending, retry ${attempt}/3`);
+        await sleep(4000 * attempt);
+      }
+    }
     await waitFor(hash, label);
-    await sleep(3000); // let the provider's address index catch up
+    // Every Kawacha tx returns change to the wallet: wait until the address
+    // index shows it, so the next tx never selects an already-spent input.
+    for (let i = 0; i < 30; i++) {
+      const mine = await provider.fetchAddressUTxOs(address).catch(() => [] as UTxO[]);
+      if (mine.some((u) => u.input.txHash === hash)) break;
+      await sleep(3000);
+    }
     return hash;
   };
 
   const chain: Chain = {
     ctx,
     submit,
-    utxosAt: (a) => provider.fetchAddressUTxOs(a),
-    outputsOf: (h) => provider.fetchUTxOs(h),
+    utxosAt: async (a) => {
+      const us = await provider.fetchAddressUTxOs(a);
+      prov.remember(us);
+      return us;
+    },
+    outputsOf: async (h) => {
+      const us = await provider.fetchUTxOs(h);
+      prov.remember(us);
+      return us;
+    },
     stakePool: async () => {
       if (process.env.KAWACHA_STAKE_POOL) return process.env.KAWACHA_STAKE_POOL;
       try {

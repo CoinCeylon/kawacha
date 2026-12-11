@@ -13,7 +13,7 @@
 | `src/cli.ts` | Command-line wallet |
 
 ```bash
-npm test -w offchain                 # 13 tests incl. all 16 transactions on the emulator (no network, ~10 s)
+npm test -w offchain                 # 18 tests incl. all 16 transactions on the emulator (no network, ~10 s)
 cp ../.env.example ../.env           # TEST wallet words only (Koios needs no key)
 npm run demo:preprod -w offchain     # the same 16 transactions on real Preprod
 npm run cli -w offchain -- address
