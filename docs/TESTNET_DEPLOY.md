@@ -81,6 +81,6 @@ The attester reads each vault's tag from Cardano itself, so a claimant cannot li
 
 ## Honest status
 
-- **Cardano:** every builder is executed end-to-end on the Scalus emulator in CI. The live Preprod run needs only the team's own test wallet (our build sandbox cannot reach Koios or Blockfrost). `docs/DEPLOYMENTS.md` holds the links once run.
+- **Cardano:** done. All 16 story steps are confirmed on Preprod (`docs/DEPLOYMENTS.md`), and the same builders run on the Scalus emulator in CI. Four real-network issues were found and fixed along the way (see `SECURITY_LOG.md` and the commit history).
 - **Midnight:** the circuits compile and are tested with the Compact runtime. Deployment and the indexer adapter (`IndexerSource`) still need validating on Midnight Preview. Until then the live demo's attesters check eligibility locally.
 - **Mainnet:** deliberately disabled. Turning it on is a one-line config change after an audit (`KAWACHA_NETWORK=mainnet` plus the acknowledgement variable). USDM's mainnet policy id is built in.

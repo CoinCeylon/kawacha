@@ -53,49 +53,49 @@
       "label": "Minted 5,000 test dollars (Preprod stand-in for USDM)",
       "hash": "11e4404554e922ba4cfb7a26c9156c36e4a86651b9f06a4baeee6a0d9b0eeb81",
       "part": "dollars",
-      "at": "2026-12-11T20:27:26.413Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Dollar vault created · $1,000, $100 a month",
       "hash": "7d73aafb32845bceddfa981fe3624e0604a707e74f522537f233adf1acda6a27",
       "part": "dollars",
-      "at": "2026-12-11T20:27:45.970Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Dollar claim · $200",
       "hash": "79b4db113d77781d905bd7de57f2fff9744682e9738dc34923a26eb8025d294f",
       "part": "dollars",
-      "at": "2026-12-11T20:28:57.430Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Dollar donor pool created · $10 per student per month",
       "hash": "3dcd9a7ab4fd586f55f5a889f9e3b5346cd5d90c71052ffa3bdf1949096b2717",
       "part": "dollars",
-      "at": "2026-12-11T20:29:24.150Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Donor gives $50 to the pool",
       "hash": "d9bfca1bd6769d1ad804e0e740c9ff796a24882cf8df2e48a6405a51b5babd56",
       "part": "dollars",
-      "at": "2026-12-11T20:29:33.219Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Manager enrolls the student vault",
       "hash": "49b5e876a103f720c7b88930e0f0fa20976aecbdf7372730848ea85305090c05",
       "part": "dollars",
-      "at": "2026-12-11T20:29:49.177Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Monthly drip · $10 from pool into the vault",
       "hash": "f22a5580d23f3b89dc6263a6ecad5816e294261f7b4fe104b92ff02b0cd7282d",
       "part": "dollars",
-      "at": "2026-12-11T20:30:41.905Z"
+      "at": "2026-12-11T20:31:16Z"
     },
     {
       "label": "Council stops the dollar vault · unvested dollars go home",
       "hash": "8d56bd9a3d10def16af6067b6294748ace84cd9afd3ccb96f159f2315f499a46",
       "part": "dollars",
-      "at": "2026-12-11T20:31:16.789Z"
+      "at": "2026-12-11T20:31:16Z"
     }
   ]
 }

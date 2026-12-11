@@ -67,7 +67,7 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 
 Every transaction fits with the scripts inline — no reference-script deployment needed. **167 automated tests in total.**
 
-**Live on Preprod:** the ADA vault story (create + auto-stake, private claim, top-up, re-delegate, **XMSS key rotation, social recovery and a quantum-safe 2-of-3 council stop verified by real Cardano nodes**) is confirmed on Preprod. Explorer links: [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md). `npm run demo:preprod` reruns the same transactions.
+**Live on Cardano Preprod — all 16 steps confirmed:** ADA vault (create + auto-stake, private 2-of-3-attester claim, top-up, re-delegate, **XMSS key rotation, social recovery and a quantum-safe 2-of-3 council stop, all verified by real Cardano nodes**) and dollar vault + donor pool (test-dollar mint, $1,000 vault, claim, pool create / donate / enroll / monthly drip, council stop). Explorer links for every transaction: [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
 
 ## Quick start
 
@@ -124,8 +124,8 @@ scripts              setup-tools.sh, verify-all.sh, vendor-aiken-deps.sh
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) · [Quantum security](docs/QUANTUM_SECURITY.md) · [Privacy (Midnight)](docs/PRIVACY.md)
-- [Adoption brief — who uses it, who pays, why it lasts](docs/ADOPTION.md)
-- [2–4 minute demo video script](docs/DEMO_SCRIPT.md) · [Finale pitch + judge Q&A](docs/PITCH.md) · [Judging criteria map](docs/JUDGING.md)
+- [Adoption brief — who uses it, who pays, why it lasts](docs/ADOPTION.md) · [Revenue model & unit economics](docs/REVENUE.md) · [Pilot & evidence kit](docs/PILOT_KIT.md) · [Evidence of demand](docs/EVIDENCE.md)
+- [2–4 minute demo video script](docs/DEMO_SCRIPT.md) · [Finale pitch](docs/PITCH.md) · [Judge Q&A drill](docs/JUDGE_QA.md) · [Judging criteria map](docs/JUDGING.md)
 - [Techniques from our team's L1 research](docs/HERITAGE.md) · [Testnet deployment](docs/TESTNET_DEPLOY.md) · [Live deployment links](docs/DEPLOYMENTS.md) · [Security log](docs/SECURITY_LOG.md) · [References](docs/REFERENCES.md)
 
 ## Safety

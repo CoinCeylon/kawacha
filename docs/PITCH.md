@@ -2,12 +2,14 @@
 
 1. **Hook (30 s)** — "Every Sri Lankan family has a story about savings that didn't reach the child they were meant for." Show the grandmother → granddaughter story.
 2. **Problem (45 s)** — lump sums get spent; scholarship checks expose sensitive documents every term; long-term savings face a quantum deadline.
-3. **Live demo (2 min)** — follow DEMO_SCRIPT.md rows 0:15–2:30 in practice mode; show one real Preprod transaction in the explorer.
-4. **Why it's hard (45 s)** — a quantum-safe 2-of-3 multisig with social recovery verified *on Cardano today* (23% CPU, measured); the ledger holds every one-time-key counter; self-compounding per-vault staking; unlinkable monthly ZK pseudonyms on Midnight; ML-KEM-1024 sealed letters.
-5. **Business (45 s)** — scholarship programmes pay per disbursement; families pay a small creation fee; no speculative token; pilot plan with one faculty.
+3. **Live demo (2 min)**: follow DEMO_SCRIPT.md rows 0:15–2:25 in practice mode, then tap the **✅ 15 real transactions** badge and open step 8 (the quantum-safe council stop) in the explorer.
+4. **Why it's hard (45 s)**: a quantum-safe 2-of-3 multisig with social recovery, **accepted by Cardano Preprod nodes** (23% CPU, measured). That is the first we know of on Cardano, while a 2025 Ethereum study found full on-chain post-quantum verification often prohibitively costly; the ledger holds every one-time-key counter; self-compounding per-vault staking; unlinkable monthly ZK pseudonyms on Midnight; ML-KEM-1024 sealed letters.
+5. **Business (45 s)**: institutions pay Rs. 50 per active student per month, and diaspora education top-ups pay 0.5%. Families pay nothing beyond network fees, and there is no token. Market: USD 8.07 bn of remittances (2025) and 91,495 Mahapola/bursary students. Show the evidence slide (PILOT_KIT.md → EVIDENCE.md). See [REVENUE.md](REVENUE.md).
 6. **Close (15 s)** — "Kawacha: safe savings, private eligibility, built to last decades."
 
 ## Prepared answers
+
+Full drill with 17 questions: [JUDGE_QA.md](JUDGE_QA.md).
 
 | Likely question | Answer |
 |---|---|

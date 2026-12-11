@@ -1,17 +1,31 @@
-# Demo video script (3 min 45 s, within the 2–4 minute limit)
+# Demo video script (3 min 40 s, within the 2–4 minute limit)
 
-**Setup:** `npm run app:dev`, phone-width browser window, language = සිංහල, **Start over** pressed. Second window: terminal with `aiken check` output scrolled to the cost lines. Optional third: Preprod explorer with a real vault transaction.
+**One story:** *Grandma Seelawathi → monthly support for Nethmi while she studies → safe, private, quantum-proof, and it's live on Cardano.* Every other feature waits for questions.
+
+**Setup:**
+1. `cd app; pnpm dev`, browser at phone width (430 px), 125% zoom, **Start over** pressed, language = සිංහල.
+2. Second tab: GitHub `docs/DEPLOYMENTS.md`.
+3. Third tab: the explorer link for step 8 (quantum-safe council stop), already open.
+4. Notifications off, cursor highlight on, 1080p. Record a backup take.
 
 | Time | Screen | Voice-over |
 |---|---|---|
-| 0:00–0:15 | Title card → home in Sinhala | "Meet Kawacha — කවච, a shield. A grandmother wants to save for her granddaughter's university. Today that money is cash, gold or a lump sum that disappears. We built something better on Cardano and Midnight." |
-| 0:15–0:45 | **Save money for someone I love** → switch to English → Nethmi, Rs. 360,000, Rs. 30,000/month, "Only while studying: Yes" | "Big buttons, three languages, rupees not crypto. Monthly, and only while Nethmi is studying." |
-| 0:45–1:10 | 12 safety words → **Trusted helpers**: add Kamal and the Principal → **2 of 3** → review shows "grows ~2.5%" → **Lock** | "Instead of a password, 12 words on paper — a quantum-safe key. She adds two people she trusts: any two of three must agree to stop it, so nobody can pressure her alone. And while it waits, the savings earn Cardano staking rewards that can only flow back into this box." |
-| 1:10–1:35 | **For schools & donors** → set Rs./month → **Donate** → **Add to the pool** → **Send sealed letter** → **Send this month's support** | "Universities and donors see a scholarship pool. Donations drip into students' boxes one share per month — never all at once. The university sends Nethmi a sealed letter: encrypted with ML-KEM-1024, so even a quantum computer recording it today can't read it later." |
-| 1:35–2:10 | **Receive my money** → **Open my letter** ("Genuine ✓") → **Confirm I am still studying (privately)** → **Get my money** → point at "This month's private code" | "Nethmi opens her letter, proves on Midnight with a zero-knowledge proof that she is enrolled and qualifies — nobody sees her ID, marks or income. And every month uses a new private code, so nobody can follow her from month to month." |
-| 2:10–2:40 | Time slider → 3 months → savings box: **growth** line → **Add the growth** → **I lost my safety words** → Kamal ✍️ + Principal ✍️ → new words | "Three months later the savings have grown. Grandma lost her words? Her two helpers sign — quantum-safely — and she gets new ones, on-chain, with no bank or company in the middle." |
-| 2:40–3:10 | **Stop and take back the rest** → button stays locked with 1 signer → second signer → stopped → **How does this work?** → **Check it again** ✅ → **Try to forge it** 🛡️ | "Stopping needs two of three. Every signature is re-verified right here; change one bit and it fails. On Cardano a two-of-three quantum-safe check uses 23% of a transaction — we measured it." (cut to terminal: `council_2_of_3_quantum_safe_cancel_succeeds cpu=2296892808`) |
-| 3:10–3:30 | **How does it work?** → sealed-letter demo (stranger 🛡️ no) → rotating codes → fair draw | "Every piece of cryptography can be checked by anyone, in the browser." |
-| 3:30–3:45 | README test table + closing card | "167 automated tests, and every transaction replayed through a real Plutus VM. Scholarship programmes pay per disbursement. Kawacha — savings that grow, private eligibility, quantum-safe for decades." |
+| 0:00–0:15 | Title card "Kawacha · කවච" → home in Sinhala | "Meet Kawacha, which means *shield*. Seelawathi wants to save for her granddaughter Nethmi's university. Today that money is cash or gold, or a lump sum that disappears. We built something safer on Cardano and Midnight." |
+| 0:15–0:40 | **Save money for someone I love** → English → Nethmi, Rs. 360,000 → **💵 Steady dollars** is already selected | "Big buttons, three languages, rupees, not crypto. And the savings are kept in **steady dollars**, so a crash in crypto prices can't shrink a child's future." |
+| 0:40–1:05 | Rs. 30,000 a month, "only while studying" → 12 safety words → **Trusted helpers**: Kamal + the Principal → **2 of 3** → **Lock** | "Money is released monthly, and only while Nethmi is studying. Instead of a password, she gets 12 words on paper: a **quantum-safe** key. She adds two people she trusts, and any two of three must agree, so nobody can pressure her alone." |
+| 1:05–1:40 | **Receive my money** → **Open my letter** ("Genuine ✓") → **Confirm I am still studying (privately)** → **Get my money** → point at "this month's private code" | "Each month, Nethmi proves she's still enrolled with a **zero-knowledge proof on Midnight**. Nobody sees her ID, marks or income. She gets a new private code every month, so nobody can follow her from month to month." |
+| 1:40–2:05 | Time slider +3 months → **I lost my safety words** → Kamal ✍️ + Principal ✍️ → new words | "Grandma lost her words? Two helpers sign, quantum-safely, and she gets new ones. No bank, no company, no call centre." |
+| 2:05–2:25 | **For schools & donors** → Donate → Add to the pool → **Send this month's support** | "Universities and alumni pools use the same safe boxes. Donations drip in one share per month and can never be grabbed all at once." |
+| 2:25–3:05 | Home → **✅ 15 real transactions** badge → Explore "Live on Cardano Preprod" → click ⭐ **council stops the vault** → explorer tab | "This isn't only a simulation. Everything you just saw has run on Cardano Preprod: 15 real transactions. **This one** is a two-of-three council stop. The contract verified **quantum-safe XMSS signatures inside Plutus**, accepted by real Cardano nodes, using 23% of one transaction's budget. As far as we know, it's the first on Cardano." |
+| 3:05–3:25 | DEPLOYMENTS.md on GitHub → README test table → SECURITY_LOG.md | "167 automated tests, and every transaction is replayed in a real Plutus VM. Running it live found five bugs, including a critical one, and we fixed and published all of them." |
+| 3:25–3:40 | Closing card: "Kawacha — safe savings for the people you love" + GitHub URL | "Kawacha: steady savings, private eligibility, quantum-safe for the decades a child needs. Thank you." |
 
-**Recording tips:** 1080p, 125% zoom, cursor highlight on, notifications off. Keep a backup recording for the finale (the organisers recommend it).
+## Shot list (record separately, then edit)
+
+1. App flow 0:15–2:25 in one take, practised 3×.
+2. Explorer clip: scroll the council-stop transaction (inputs, redeemer, outputs).
+3. GitHub clips: DEPLOYMENTS.md table, README results table, SECURITY_LOG.md headings.
+
+## Subtitles
+
+Add English subtitles for the voice-over, plus Sinhala subtitles for the opening and closing lines. The organisers' judges may not all speak Sinhala.

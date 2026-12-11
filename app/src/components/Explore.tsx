@@ -7,6 +7,7 @@ import { xmssKeygen, xmssSign, xmssVerify, signatureBytes, letterKeyFromPhrase, 
 import { uintBE, concatBytes } from '@kawacha/core';
 import { useApp } from '../lib/context';
 import { Card } from './ui';
+import { LIVE_CONFIRMED, LIVE_STEPS, explorerTx, isHighlight } from '../lib/live';
 
 export function Explore() {
   const { price } = useApp();
@@ -14,6 +15,7 @@ export function Explore() {
     <div className="stack">
       <h1>🔍 How Kawacha works — check it yourself</h1>
       <p className="lead">Everything below runs in your browser with the same code the smart contracts use. Nothing is a picture: every hash and signature is computed live.</p>
+      <LiveProof />
       <HashChecker />
       <QuantumDemo />
       <SealedLetterDemo />
@@ -169,6 +171,44 @@ function RotatingCodesDemo() {
       <table className="kv"><tbody>
         {rows.map((r) => <tr key={r.p}><th>Month {r.p + 1}</th><td>code <code>{r.nym.slice(0, 10)}…</code><br />public record <code>{r.rec.slice(0, 10)}…</code></td></tr>)}
       </tbody></table>
+    </Card>
+  );
+}
+
+function LiveProof() {
+  const parts = [
+    { key: 'ada', title: '🌱 Growing-ADA vault', note: 'Auto-staked, claimed privately, then quantum-safe key rotation, social recovery and a 2-of-3 council stop.' },
+    { key: 'dollars', title: '💵 Steady-dollar vault + donor pool', note: 'Test dollars (USDM stand-in), a $1,000 vault, a claim, a school pool with a monthly drip, and a council stop.' },
+  ] as const;
+  return (
+    <Card>
+      <h2>✅ Live on Cardano Preprod — {LIVE_CONFIRMED} real transactions</h2>
+      <p>
+        Not a simulation: each line below is a transaction accepted by real Cardano nodes. Click one to open it in the explorer.
+        The ⭐ ones verified <b>quantum-safe XMSS signatures inside a Plutus V3 contract</b>.
+      </p>
+      {parts.map((p) => (
+        <div key={p.key} className="live-part">
+          <h3>{p.title}</h3>
+          <p className="muted">{p.note}</p>
+          <ol className="live-list">
+            {LIVE_STEPS.filter((s) => s.part === p.key).map((s) => (
+              <li key={s.label + (s.hash ?? '')}>
+                {s.hash ? (
+                  <a href={explorerTx(s.hash)} target="_blank" rel="noreferrer">
+                    {isHighlight(s) ? '⭐ ' : ''}
+                    {s.label} <code>{s.hash.slice(0, 10)}…</code>
+                  </a>
+                ) : (
+                  <span className="muted">
+                    {s.label} — {s.skipped}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </Card>
   );
 }

@@ -92,3 +92,12 @@ h3 { font-size: 1.1rem; margin: 6px 0; }
 .keep.on { background: var(--brand-soft); border-color: var(--brand); }
 .pill-usd { background: var(--brand-soft); color: var(--brand); }
 .pill-ada { background: var(--accent-soft); color: var(--accent); }
+
+/* live Preprod proof */
+.live-badge { display: block; width: 100%; text-align: center; background: var(--brand-soft); color: var(--brand); border: 1px dashed var(--brand); font-size: .95rem; padding: 10px 14px; }
+.live-part { margin-top: 14px; }
+.live-part h3 { margin: 0 0 2px; font-size: 1.05rem; }
+.live-list { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; }
+.live-list a { text-decoration: none; }
+.live-list a:hover { text-decoration: underline; }
+.live-list code { font-size: .8em; opacity: .7; }

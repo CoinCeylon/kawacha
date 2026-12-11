@@ -41,6 +41,17 @@ expect list.length(guardians) == list.length(d.guardians)
 
 **Fix.** Every builder now raises each output to the ledger minimum for its size. The validators only require "at least", so extra ADA is always accepted. The emulator now enforces the same ledger rule, and the 16-transaction CI story reproduced the failure before the fix.
 
+## 2026-12-12 · LOW · live-network robustness (cost models, budget margin, lost replies) — fixed
+
+**What.** Running on real Preprod through a free public API showed three ways a correct transaction could still fail:
+1. The provider had no cost-model call, so Mesh's built-in defaults were used, and the node rejected every script transaction (`ScriptIntegrityHashMismatch`).
+2. After script evaluation, Mesh re-balances inputs and change for the fee, and a council stop then ran 23,053 CPU units over its measured budget.
+3. A dropped connection during submission left it unclear whether the transaction had landed.
+
+**Fix.** Cost models are read from the chain (three Koios sources, strictly parsed; the run stops early if none answer). Every execution budget gets a 5% margin, capped at the protocol limits. The tx hash is computed before sending, and after a network error the chain is checked before any retry. Every confirmed step is saved at once, so a run can resume.
+
+**Guards.** Unit tests for cost-model parsing, budget margin and error classification. All 16 story steps then confirmed on Preprod (DEPLOYMENTS.md).
+
 ## Rules of the road
 
 - Testnet only. `KAWACHA_NETWORK=mainnet` is refused unless `KAWACHA_ALLOW_MAINNET=I_UNDERSTAND_UNAUDITED_REAL_FUNDS` is set, and that should happen only after an external audit.
