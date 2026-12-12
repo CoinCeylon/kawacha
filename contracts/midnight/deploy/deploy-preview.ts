@@ -32,7 +32,10 @@ import {
   MidnightWalletProvider,
   initializeMidnightProviders,
   createDefaultTestLogger,
+  FaucetClient,
+  type syncWallet,
 } from '@midnight-ntwrk/testkit-js';
+import { unshieldedToken } from '@midnight-ntwrk/midnight-js-protocol/v9';
 import { deployContract, findDeployedContract } from '@midnight-ntwrk/midnight-js-contracts';
 import { CompiledContract } from '@midnight-ntwrk/compact-js';
 import { Contract, ledger, pureCircuits, type Credential } from './managed/kawacha_eligibility/contract/index.js';
@@ -67,6 +70,79 @@ async function withDust<T>(label: string, f: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * A fresh wallet has to scan the whole Preview chain before it can spend. The
+ * testkit's own start() allows only 90 s for that and demands a zero-block gap,
+ * which a busy public network often misses, so we sync here with a long,
+ * configurable deadline, a small allowed gap and short progress lines.
+ */
+type FacadeState = Awaited<ReturnType<typeof syncWallet>>;
+const SYNC_MS = Number(process.env.MIDNIGHT_SYNC_TIMEOUT_MS ?? 45 * 60_000);
+const SYNC_GAP = BigInt(process.env.MIDNIGHT_SYNC_GAP ?? 50);
+type Progress = { appliedIndex: bigint; highestRelevantWalletIndex: bigint; isConnected: boolean; isCompleteWithin(g?: bigint): boolean };
+const show = (p: Progress) => `${p.appliedIndex}/${p.highestRelevantWalletIndex}${p.isConnected ? '' : ' (connecting)'}`;
+const done = (p: Progress | undefined) => !!p && p.isConnected && p.isCompleteWithin(SYNC_GAP);
+
+async function waitSynced(w: MidnightWalletProvider, label: string, until: (s: FacadeState) => boolean = () => true): Promise<FacadeState> {
+  const started = Date.now();
+  let lastLog = 0;
+  return new Promise<FacadeState>((resolveSync, reject) => {
+    const sub = w.wallet.state().subscribe({
+      next: (s) => {
+        const sh = s.shielded.progress as unknown as Progress;
+        const un = s.unshielded.progress as unknown as Progress;
+        const du = s.dust.progress as unknown as Progress;
+        const settled = ((s as unknown as { protocol?: { _tag?: string } }).protocol?._tag ?? 'Settled') === 'Settled';
+        const ok = done(sh) && done(un) && done(du) && settled && until(s);
+        const now = Date.now();
+        if (ok || now - lastLog > 20_000) {
+          lastLog = now;
+          console.log(`  [${label}] ${Math.round((now - started) / 1000)}s  shielded ${show(sh)} · unshielded ${show(un)} · dust ${show(du)}${ok ? '  ✓' : ''}`);
+        }
+        if (ok) { clearTimeout(timer); sub.unsubscribe(); resolveSync(s); }
+        else if (now - started > SYNC_MS) { clearTimeout(timer); sub.unsubscribe(); reject(new Error(`${label}: not synced after ${SYNC_MS / 60_000} min`)); }
+      },
+      error: (e) => { clearTimeout(timer); reject(e); },
+    });
+    const timer = setTimeout(() => { sub.unsubscribe(); reject(new Error(`${label}: no wallet update for ${SYNC_MS / 60_000} min`)); }, SYNC_MS);
+  });
+}
+
+async function startPatiently(w: MidnightWalletProvider, faucetUrl: string | undefined) {
+  const NIGHT = unshieldedToken().raw;
+  const night = (s: FacadeState) => s.unshielded.balances[NIGHT] ?? 0n;
+  const address = w.unshieldedKeystore.getBech32Address().asString();
+  console.log(`Starting wallet ${address} (sync deadline ${SYNC_MS / 60_000} min)…`);
+  await w.wallet.start(w.seeds as never);
+  let s = await waitSynced(w, 'sync');
+
+  if (night(s) === 0n) {
+    if (faucetUrl) {
+      try {
+        await new FaucetClient(faucetUrl, logger).requestTokens(address);
+        console.log('  faucet: tNIGHT requested');
+      } catch (e) {
+        console.log(`  faucet request failed (${String((e as Error)?.message ?? e).slice(0, 120)}).`);
+      }
+    }
+    console.log(`  Waiting for tNIGHT. If it does not arrive, send some from https://faucet.preview.midnight.network to:\n  ${address}`);
+    s = await waitSynced(w, 'funds', (x) => night(x) > 0n);
+  }
+  console.log(`  tNIGHT balance: ${night(s)}`);
+
+  if (s.dust.balance(new Date()) === 0n) {
+    const coins = s.unshielded.availableCoins.filter((c) => c.utxo.type === NIGHT && c.meta.registeredForDustGeneration === false);
+    if (coins.length) {
+      console.log(`  registering ${coins.length} NIGHT UTXO(s) for DUST…`);
+      const recipe = await w.wallet.registerNightUtxosForDustGeneration(coins, w.unshieldedKeystore.getPublicKey(), (p) => w.unshieldedKeystore.signDataAsync(p));
+      const txId = await w.wallet.submitTransaction(await w.wallet.finalizeRecipe(recipe));
+      console.log(`  DUST registration tx: ${txId}`);
+    }
+    s = await waitSynced(w, 'dust', (x) => x.dust.balance(new Date()) > 0n);
+  }
+  console.log(`  DUST balance: ${s.dust.balance(new Date())} — wallet ready`);
+}
+
 const logger = createDefaultTestLogger();
 const env = new PreviewTestEnvironment(logger);
 const config = await env.start(new StaticProofServerContainer(Number(process.env.PROOF_SERVER_PORT ?? 6300)));
@@ -74,8 +150,7 @@ const config = await env.start(new StaticProofServerContainer(Number(process.env
 const seed = process.env.MIDNIGHT_SEED || (existsSync(seedFile) ? readFileSync(seedFile, 'utf8').trim() : hex(random32()));
 if (!process.env.MIDNIGHT_SEED) writeFileSync(seedFile, seed); // reuse the funded wallet next time (git-ignored)
 const wallet = await MidnightWalletProvider.build(logger, config, seed);
-console.log('Starting wallet: requesting tNIGHT from the Preview faucet and registering DUST if needed…');
-await wallet.start(true);
+await startPatiently(wallet, config.faucet);
 
 type PCK = 'issueCredential' | 'setTerm' | 'logAccess' | 'proveEligibility';
 const providers = initializeMidnightProviders<PCK, KawachaPrivateState>(wallet, config, {

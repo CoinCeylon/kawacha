@@ -15,7 +15,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +51,8 @@ jobs:
         working-directory: contracts/midnight/deploy
         env:
           MIDNIGHT_SEED: ${{ secrets.MIDNIGHT_SEED }}
+          # a fresh wallet must scan the whole Preview chain first: allow up to 75 min
+          MIDNIGHT_SYNC_TIMEOUT_MS: '4500000'
         run: npm run deploy
 
       - name: Proof server logs (on failure)
