@@ -47,6 +47,15 @@ jobs:
         working-directory: contracts/midnight/deploy
         run: npm install --no-audit --no-fund
 
+      # Reuse the funded test wallet from the last run (kept in the Actions cache,
+      # never in Git), so a re-run skips the faucet and already has DUST.
+      - name: Restore the Preview test wallet
+        uses: actions/cache/restore@v4
+        with:
+          path: contracts/midnight/deploy/.preview-wallet-seed
+          key: midnight-preview-wallet-${{ github.run_id }}
+          restore-keys: midnight-preview-wallet-
+
       - name: Deploy and prove on Midnight Preview
         working-directory: contracts/midnight/deploy
         env:
@@ -54,6 +63,13 @@ jobs:
           # a fresh wallet must scan the whole Preview chain first: allow up to 75 min
           MIDNIGHT_SYNC_TIMEOUT_MS: '4500000'
         run: npm run deploy
+
+      - name: Keep the Preview test wallet for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: contracts/midnight/deploy/.preview-wallet-seed
+          key: midnight-preview-wallet-${{ github.run_id }}
 
       - name: Proof server logs (on failure)
         if: failure()

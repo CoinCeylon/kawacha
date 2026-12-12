@@ -29,3 +29,5 @@ The script creates a wallet, or reuses `.preview-wallet-seed` (git-ignored). It 
 If the faucet rate-limits you (HTTP 429), request tNIGHT manually at https://faucet.preview.midnight.network/ for the address printed in the log, then run again.
 
 **Wallet sync.** A new wallet has to scan the whole Preview chain before it can spend, which can take a long time. The testkit's built-in start allows only 90 s, so the script runs its own sync. It prints a progress line every 20 s (`applied/target` for shielded, unshielded and DUST) and waits up to `MIDNIGHT_SYNC_TIMEOUT_MS`: 45 min by default, 75 min in the workflow. If the faucet does not pay, the script keeps waiting for funds, so you can send tNIGHT by hand to the address it prints.
+
+**Re-runs.** The workflow keeps the test wallet's seed in the Actions cache (never in Git). A re-run reuses the funded wallet, so it skips the faucet and already has DUST. The Preview faucet refuses requests from CI (HTTP 403), so on the first run send tNIGHT by hand to the address in the log. The script waits until the funds arrive and the DUST coin is confirmed, and retries while DUST is still short.

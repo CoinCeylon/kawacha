@@ -56,15 +56,22 @@ const random32 = () => crypto.getRandomValues(new Uint8Array(32));
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The real reason sits on `cause` (Midnight.js wraps provider errors). */
+const errorChain = (e: unknown) => {
+  let out = '';
+  for (let c: unknown = e, i = 0; c && i < 8; c = (c as { cause?: unknown }).cause, i++) out += ` | ${String((c as Error)?.message ?? c)}`;
+  return out;
+};
+
 /** DUST accrues gradually after registration: retry while the wallet is still short. */
 async function withDust<T>(label: string, f: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await f();
     } catch (e) {
-      const msg = String((e as Error)?.message ?? e);
-      if (attempt >= 30 || !/InsufficientFunds|insufficient|dust|not enough/i.test(msg)) throw e;
-      console.log(`  … ${label}: waiting for DUST to accrue (${attempt}/30): ${msg.slice(0, 80)}`);
+      const msg = errorChain(e);
+      if (attempt >= 40 || !/InsufficientFunds|Insufficient Funds|could not balance|not enough/i.test(msg)) throw e;
+      console.log(`  … ${label}: waiting for DUST (${attempt}/40):${msg.slice(0, 160)}`);
       await sleep(30_000);
     }
   }
@@ -130,7 +137,10 @@ async function startPatiently(w: MidnightWalletProvider, faucetUrl: string | und
   }
   console.log(`  tNIGHT balance: ${night(s)}`);
 
-  if (s.dust.balance(new Date()) === 0n) {
+  // DUST is the fee token. A registration only counts once its DUST coin is
+  // confirmed and spendable, so wait for a real available coin, not a projection.
+  const hasDust = (x: FacadeState) => x.dust.availableCoins.length > 0 && x.dust.balance(new Date()) > 0n;
+  if (!hasDust(s)) {
     const coins = s.unshielded.availableCoins.filter((c) => c.utxo.type === NIGHT && c.meta.registeredForDustGeneration === false);
     if (coins.length) {
       console.log(`  registering ${coins.length} NIGHT UTXO(s) for DUST…`);
@@ -138,9 +148,9 @@ async function startPatiently(w: MidnightWalletProvider, faucetUrl: string | und
       const txId = await w.wallet.submitTransaction(await w.wallet.finalizeRecipe(recipe));
       console.log(`  DUST registration tx: ${txId}`);
     }
-    s = await waitSynced(w, 'dust', (x) => x.dust.balance(new Date()) > 0n);
+    s = await waitSynced(w, 'dust', hasDust);
   }
-  console.log(`  DUST balance: ${s.dust.balance(new Date())} — wallet ready`);
+  console.log(`  DUST balance: ${s.dust.balance(new Date())} in ${s.dust.availableCoins.length} coin(s) — wallet ready`);
 }
 
 const logger = createDefaultTestLogger();
