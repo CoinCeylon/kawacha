@@ -1,0 +1,31 @@
+{
+  "network": "midnight-preview",
+  "ledger": 9,
+  "contract": "kawacha_eligibility",
+  "contractAddress": "3ecb00c0e97d8b28b8b28052363bffa0e524e35fc8c4f7faed329bfccbcf76f4",
+  "deployedAt": "2026-12-12T21:58:38.672Z",
+  "steps": [
+    {
+      "step": "deploy",
+      "txId": "0073b430e0414c1e7fda5366faee8943ed8f8c12160a85cc2a07581c732c871af3"
+    },
+    {
+      "step": "issueCredential",
+      "txId": "009123024917943fadf78187b770ca936b971d58477e6d0abcdd6ee20c5e5969c7",
+      "note": "only a hash of the credential is public"
+    },
+    {
+      "step": "proveEligibility",
+      "txId": "00d01bd2cbb5f15b9317755cb241bc39daa7b14a590d4b8ba8ff50184a2dee5d8c",
+      "note": "vault id, holder and pseudonym stayed private; one record hash disclosed"
+    },
+    {
+      "step": "logAccess",
+      "txId": "0074a5ff601fb0dadbabd9e6c8700c131e3472d955a526a2da4437cb1131f4de8f"
+    },
+    {
+      "step": "verify",
+      "note": "proofsAccepted=1, accessCount=1, record found on-chain: true"
+    }
+  ]
+}
