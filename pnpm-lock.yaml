@@ -14,6 +14,18 @@ importers:
 
   app:
     dependencies:
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource/noto-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/noto-sans-sinhala':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/noto-sans-tamil':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@kawacha/core':
         specifier: 1.0.0
         version: link:../packages/core
@@ -459,6 +471,18 @@ packages:
   '@fastify/busboy@2.1.1':
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.2':
+    resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
+
+  '@fontsource/noto-sans-sinhala@5.3.1':
+    resolution: {integrity: sha512-uf4yMhFnKqWxUZ4zAD8NdNmki28wW0oZJ4WUpoYNL1hPG0ESx0yj0P2Pe6n2lxJHdXJZrjy0sFTAV6WFfBeaLw==}
+
+  '@fontsource/noto-sans-tamil@5.3.1':
+    resolution: {integrity: sha512-cAXcviqqdgi8I1dtS8ijIyPN+69aDfVZFthQKUuq8J7KyLSwfmIzy3e24Kz28hHPs5iv6wL2GQkZMuiqSOzZCA==}
+
+  '@fontsource/noto-sans@5.3.1':
+    resolution: {integrity: sha512-jCGTbYXOPiAZJXQdxQU9DXhjBxLyfd4htSC8rcy0S7KQg0jsHQ7XfCasA4Uoth4ehDe4r+dhSpFb+Jy7ZRoohA==}
 
   '@foxglove/crc@0.0.3':
     resolution: {integrity: sha512-DjIZsnL3CyP/yQ/vUYA9cjrD0a/8YXejI5ZmsaOiT16cLfZcTwaCxIN01/ys4jsy+dZCQ/9DnWFn7AEFbiMDaA==}
@@ -2174,6 +2198,14 @@ snapshots:
     optional: true
 
   '@fastify/busboy@2.1.1': {}
+
+  '@fontsource-variable/bricolage-grotesque@5.3.2': {}
+
+  '@fontsource/noto-sans-sinhala@5.3.1': {}
+
+  '@fontsource/noto-sans-tamil@5.3.1': {}
+
+  '@fontsource/noto-sans@5.3.1': {}
 
   '@foxglove/crc@0.0.3': {}
 

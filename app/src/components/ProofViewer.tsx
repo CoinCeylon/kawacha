@@ -36,8 +36,8 @@ export function ProofViewer({ proof }: { proof: PqProof }) {
         Message digits: <code>{digits(messageDigest(seed, sig.leaf, msg)).slice(0, 16).join(' ')} …</code>
       </p>
       <div className="action-row">
-        <button className="secondary" onClick={reverify}>🔁 Check it again</button>
-        <button className="secondary" onClick={forge}>🕵️ Try to forge it</button>
+        <button className="secondary" onClick={reverify}>Check it again</button>
+        <button className="secondary" onClick={forge}>Try to forge it</button>
       </div>
       {result && <p className="note">{result}</p>}
       <details>

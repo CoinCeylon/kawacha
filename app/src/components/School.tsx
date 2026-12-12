@@ -24,10 +24,10 @@ export function School() {
 
   return (
     <div className="stack">
-      <h1>🏫 {t.schoolTitle}</h1>
+      <h1>{t.schoolTitle}</h1>
 
       <Card>
-        <h2>💧 {pool.name}</h2>
+        <h2>{pool.name}</h2>
         <p className="hint">{t.poolIn}</p>
         <div className="stat-row">
           <div><span className="muted">{t.poolBalance}</span><Money {...m(pool.balance)} large /></div>
@@ -41,12 +41,12 @@ export function School() {
         <div className="inline-form">
           <label className="field"><span>{t.donorName}</span><input value={donor} onChange={(e) => setDonor(e.target.value)} /></label>
           <label className="field"><span>US $</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-          <button className="primary" onClick={() => commit(donate(ledger, donor, parseAda(amount)))}>💝 {t.donateBtn}</button>
+          <button className="primary" onClick={() => commit(donate(ledger, donor, parseAda(amount)))}>{t.donateBtn}</button>
         </div>
         <button className="primary wide mt" disabled={pool.members.length === 0 || pool.perPeriod === 0n} onClick={() => {
           const r = runDrips(ledger);
           commit(r.ledger, r.count === 0 ? t.nothingToSend : fmt(t.ranMonth, { amount: m(r.paid).main, n: r.count }));
-        }}>📤 {t.runMonth}</button>
+        }}>{t.runMonth}</button>
         {msg && <p className="note">{msg}</p>}
         <Details summary={t.howItWorks}>
           <p>Donations go into one shared pool (<code>validators/fund.ak</code>). Each enrolled student vault can receive at most one share per month — never all at once, and a student who joins later gets no back-pay, so nobody can join just before a big donation and grab it. Anyone can send the monthly support, but the money can only go <b>into</b> the enrolled vault, where the student still needs the private monthly proof to collect it.</p>
@@ -55,9 +55,9 @@ export function School() {
       </Card>
 
       <Card>
-        <h2>👩‍🎓 {t.studentsTitle}</h2>
+        <h2>{t.studentsTitle}</h2>
         {students.length === 0 && (
-          <p className="hint">{t.noStudents} <button className="link" onClick={() => go({ name: 'create' })}>{t.homeSave} →</button></p>
+          <p className="hint">{t.noStudents} <button className="link" onClick={() => go({ name: 'create' })}>{t.homeSave}</button></p>
         )}
         {students.map((v) => {
           const member = pool.members.some((x) => x.vaultId === v.id);
@@ -66,10 +66,10 @@ export function School() {
               <b>{v.name}</b>
               <div className="action-row">
                 {member ? <span className="pill pill-safe">{t.enrolled}</span> : (
-                  <button className="secondary" onClick={() => { try { commit(enroll(ledger, v.id)); } catch (e) { setMsg(e instanceof RuleError ? (e.message === 'assetMismatch' ? t.assetMismatch : e.message) : String(e)); } }}>➕ {t.enrollBtn}</button>
+                  <button className="secondary" onClick={() => { try { commit(enroll(ledger, v.id)); } catch (e) { setMsg(e instanceof RuleError ? (e.message === 'assetMismatch' ? t.assetMismatch : e.message) : String(e)); } }}>{t.enrollBtn}</button>
                 )}
                 {v.letter ? <span className="pill pill-safe">{t.letterSent}</span> : (
-                  <button className="secondary" onClick={() => commit(sendLetter(ledger, v), t.letterSent)}>✉️ {t.sendLetterBtn}</button>
+                  <button className="secondary" onClick={() => commit(sendLetter(ledger, v), t.letterSent)}>{t.sendLetterBtn}</button>
                 )}
               </div>
             </div>
@@ -81,7 +81,7 @@ export function School() {
         </Details>
       </Card>
 
-      <button className="secondary" onClick={() => go({ name: 'explore' })}>🎲 Fair scholarship draw →</button>
+      <button className="secondary" onClick={() => go({ name: 'explore' })}>Fair scholarship draw</button>
     </div>
   );
 }

@@ -28,9 +28,9 @@ export function Receive() {
         const thisMonth = codes.find((e) => e.period === period);
         return (
           <Card key={v.id} className="vault">
-            <h2>🎓 {v.name}</h2>
+            <h2>{v.name}</h2>
             {ready > 0n ? (
-              <p className="ready big-line">💰 {fmt(t.readyNow, { amount: money(ready, price, t, v.asset).main })}</p>
+              <p className="ready big-line">{fmt(t.readyNow, { amount: money(ready, price, t, v.asset).main })}</p>
             ) : (
               <p>{fmt(t.nothing, { date: next ? date(next, lang) : '—' })}</p>
             )}
@@ -48,7 +48,7 @@ export function Receive() {
                     } catch (e) {
                       say(String(e instanceof Error ? e.message : e));
                     }
-                  }}>✉️ {t.openLetter}</button>
+                  }}>{t.openLetter}</button>
                 </div>
               ) : (
                 <p className="hint">⏳ {t.needLetter}</p>
@@ -56,8 +56,7 @@ export function Receive() {
             )}
 
             {ready > 0n && needsProof && (
-              <button className="primary wide" onClick={() => { const r = proveStudying(ledger, v); setLedger(r.ledger); save(r.ledger); say(t.proved); }}>
-                🕶️ {t.proveStudy}
+              <button className="primary wide" onClick={() => { const r = proveStudying(ledger, v); setLedger(r.ledger); save(r.ledger); say(t.proved); }}>{t.proveStudy}
               </button>
             )}
             {ready > 0n && !needsLetter && !needsProof && (
@@ -70,9 +69,9 @@ export function Receive() {
                 } catch (e) {
                   say(e instanceof RuleError && e.message === 'needProof' ? t.needProof : String(e));
                 }
-              }}>💸 {t.getMoney}</button>
+              }}>{t.getMoney}</button>
             )}
-            {thisMonth?.nym && <p className="hint">🔄 {fmt(t.monthCode, { code: short(thisMonth.nym, 4) })}</p>}
+            {thisMonth?.nym && <p className="hint">{fmt(t.monthCode, { code: short(thisMonth.nym, 4) })}</p>}
             {msg[v.id] && <p className="note">{msg[v.id]}</p>}
 
             {gated && (

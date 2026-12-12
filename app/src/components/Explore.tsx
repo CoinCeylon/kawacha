@@ -12,9 +12,11 @@ import { LIVE_CONFIRMED, LIVE_STEPS, MIDNIGHT, explorerTx, isHighlight } from '.
 export function Explore() {
   const { price } = useApp();
   return (
-    <div className="stack">
-      <h1>🔍 How Kawacha works — check it yourself</h1>
-      <p className="lead">Everything below runs in your browser with the same code the smart contracts use. Nothing is a picture: every hash and signature is computed live.</p>
+    <div className="explore-grid">
+      <div className="span-all">
+        <h1>How Kawacha works: check it yourself</h1>
+        <p className="lead">Everything below runs in your browser with the same code the smart contracts use. Nothing is a picture: every hash and signature is computed live.</p>
+      </div>
       <LiveProof />
       <HashChecker />
       <QuantumDemo />
@@ -22,7 +24,7 @@ export function Explore() {
       <RotatingCodesDemo />
       <FairDraw />
       <Card>
-        <h2>💱 Rupee price (oracle with outlier filter)</h2>
+        <h2>Rupee price (oracle with outlier filter)</h2>
         {!price ? <p>Loading…</p> : (
           <>
             <p>{price.live ? 'Live public price feeds' : 'Practice feeds (offline)'} → median, then drop anything more than 2σ from the median.</p>
@@ -34,7 +36,7 @@ export function Explore() {
         )}
       </Card>
       <Card>
-        <h2>🧮 Why 2-of-3 attesters (and how to grow it)</h2>
+        <h2>Why 2-of-3 attesters (and how to grow it)</h2>
         <p>If a bad actor controls 20% of possible attesters, the chance they capture the whole committee:</p>
         <table className="kv"><tbody>
           {[[3, 2], [5, 3], [9, 6]].map(([n, k]) => <tr key={n}><th>{k}-of-{n}</th><td>{(committeeCaptureProbability(0.2, n!, k!) * 100).toFixed(3)}%</td></tr>)}
@@ -59,7 +61,7 @@ function HashChecker() {
   const match = expected.trim() ? out === expected.trim().toLowerCase().replace(/^0x/, '') : null;
   return (
     <Card>
-      <h2>#️⃣ Check any hash yourself (BLAKE2b-256, Cardano’s hash)</h2>
+      <h2>Check any hash yourself (BLAKE2b-256, Cardano’s hash)</h2>
       <label className="field"><span>Data ({isHex ? 'hex' : 'text'})</span><textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} /></label>
       <p><code className="break">{out}</code></p>
       <label className="field"><span>Expected hash (paste from the explorer)</span><input value={expected} onChange={(e) => setExpected(e.target.value)} /></label>
@@ -81,7 +83,7 @@ function QuantumDemo() {
   };
   return (
     <Card>
-      <h2>⚛️ Quantum-safe signature, live</h2>
+      <h2>Quantum-safe signature, live</h2>
       <p>Today’s wallets use elliptic-curve keys that a large quantum computer could break (Shor’s algorithm). Kawacha’s guardian key uses only hashing — the one thing quantum computers cannot meaningfully speed up (Grover only halves the security bits: 256 → 128).</p>
       <p>Measured inside the Cardano validator:</p>
       <table className="kv"><tbody>
@@ -112,7 +114,7 @@ function FairDraw() {
   }, [applicants, secrets, winners]);
   return (
     <Card>
-      <h2>🎲 Fair scholarship draw (commit–reveal randomness)</h2>
+      <h2>Fair scholarship draw (commit–reveal randomness)</h2>
       <p>Each committee member first locks a hidden secret on-chain, then reveals it. The result mixes all secrets, so nobody — not even the organiser — can pick the winners. A member who hides their secret loses their deposit.</p>
       <div className="two-col">
         <label className="field"><span>Applicants (one per line)</span><textarea rows={6} value={applicants} onChange={(e) => setApplicants(e.target.value)} /></label>
@@ -146,7 +148,7 @@ function SealedLetterDemo() {
   };
   return (
     <Card>
-      <h2>📩 Quantum-safe sealed letter (ML-KEM-1024)</h2>
+      <h2>Quantum-safe sealed letter (ML-KEM-1024)</h2>
       <p>Universities send each student their credential in a letter only the student’s phone can open. Today’s encryption (RSA, elliptic curves) can be recorded now and broken later by a quantum computer — “harvest now, decrypt later”. ML-KEM-1024 (NIST FIPS 203) is built to resist that.</p>
       <button className="primary" onClick={run}>Seal a letter, open it, try a stranger, try a forgery</button>
       {out && <p className="note">{out}</p>}
@@ -165,7 +167,7 @@ function RotatingCodesDemo() {
   });
   return (
     <Card>
-      <h2>🔄 A new private code every month</h2>
+      <h2>A new private code every month</h2>
       <p>Each month the student’s proof uses a fresh code made from their secret key. The public record looks random, can’t be computed by outsiders, and can’t be linked to last month’s — so nobody can follow a student’s claims over time.</p>
       <label className="field"><span>Student’s secret (stays on the phone)</span><input value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
       <table className="kv"><tbody>
@@ -177,16 +179,17 @@ function RotatingCodesDemo() {
 
 function LiveProof() {
   const parts = [
-    { key: 'ada', title: '🌱 Growing-ADA vault', note: 'Auto-staked, claimed privately, then quantum-safe key rotation, social recovery and a 2-of-3 council stop.' },
-    { key: 'dollars', title: '💵 Steady-dollar vault + donor pool', note: 'Test dollars (USDM stand-in), a $1,000 vault, a claim, a school pool with a monthly drip, and a council stop.' },
+    { key: 'ada', title: 'Growing-ADA vault', note: 'Auto-staked, claimed privately, then quantum-safe key rotation, social recovery and a 2-of-3 council stop.' },
+    { key: 'dollars', title: 'Steady-dollar vault and donor pool', note: 'Test dollars (USDM stand-in), a $1,000 vault, a claim, a school pool with a monthly drip, and a council stop.' },
   ] as const;
   return (
-    <Card>
-      <h2>✅ Live on Cardano Preprod — {LIVE_CONFIRMED} real transactions</h2>
+    <Card className="span-all">
+      <h2>Live on Cardano Preprod — {LIVE_CONFIRMED} real transactions</h2>
       <p>
         Not a simulation: each line below is a transaction accepted by real Cardano nodes. Click one to open it in the explorer.
         The ⭐ ones verified <b>quantum-safe XMSS signatures inside a Plutus V3 contract</b>.
       </p>
+      <div className="live-parts">
       {parts.map((p) => (
         <div key={p.key} className="live-part">
           <h3>{p.title}</h3>
@@ -209,9 +212,10 @@ function LiveProof() {
           </ol>
         </div>
       ))}
+      </div>
       {MIDNIGHT && (
         <div className="live-part">
-          <h3>🌙 Midnight Preview: private eligibility proof</h3>
+          <h3>Midnight Preview: private eligibility proof</h3>
           <p className="muted">
             Contract <code>{MIDNIGHT.contractAddress.slice(0, 16)}…</code> on Midnight Preview (ledger 9). The student proved
             eligibility in zero knowledge: the vault id, holder key and monthly pseudonym never left their device.

@@ -242,11 +242,11 @@ export function Create() {
       )}
 
       <div className="nav-row">
-        <button className="secondary" onClick={() => (step === 1 ? go({ name: 'home' }) : setStep(step - 1))} disabled={busy}>← {t.back}</button>
+        <button className="secondary" onClick={() => (step === 1 ? go({ name: 'home' }) : setStep(step - 1))} disabled={busy}>{t.back}</button>
         {step < STEPS ? (
-          <button className="primary" disabled={!canNext()} onClick={() => setStep(step + 1)}>{t.next} →</button>
+          <button className="primary" disabled={!canNext()} onClick={() => setStep(step + 1)}>{t.next}</button>
         ) : (
-          <button className="primary" disabled={busy} onClick={lock}>🔐 {t.lock}</button>
+          <button className="primary" disabled={busy} onClick={lock}>{t.lock}</button>
         )}
       </div>
     </Card>

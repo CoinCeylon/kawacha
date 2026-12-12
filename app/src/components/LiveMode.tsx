@@ -124,7 +124,7 @@ export function LiveMode() {
 
   return (
     <div className="stack live">
-      <h1>🔗 Real Cardano (Preprod test network)</h1>
+      <h1>Real Cardano (Preprod test network)</h1>
       <p className="lead">
         The same smart contracts and transaction code that already ran on Cardano Preprod. Test ADA only: it has no money value.
       </p>
@@ -133,7 +133,7 @@ export function LiveMode() {
 
       {!engine && (
         <Card>
-          <h2>1 · Connect</h2>
+          <h2>1. Connect</h2>
           {!mod && <p>Loading the Cardano engine…</p>}
           {mod && (
             <>
@@ -152,7 +152,7 @@ export function LiveMode() {
                 </p>
               )}
               <p className="muted">No wallet at hand? Try everything in a private Cardano sandbox that runs inside this tab:</p>
-              <button className="ghost" onClick={() => connect('sandbox')} disabled={!!busy}>🧪 Use the in-browser sandbox</button>
+              <button className="ghost" onClick={() => connect('sandbox')} disabled={!!busy}>Use the in-browser sandbox</button>
             </>
           )}
         </Card>
@@ -160,7 +160,7 @@ export function LiveMode() {
 
       {engine && (
         <Card>
-          <h2>{engine.backend === 'preprod' ? '✅ Wallet connected' : '🧪 Sandbox running'}</h2>
+          <h2>{engine.backend === 'preprod' ? 'Wallet connected' : 'Sandbox running'}</h2>
           <p>
             <b>{engine.walletName}</b> · <code>{short(engine.address)}</code>
           </p>
@@ -256,7 +256,7 @@ function CreateVault(props: { engine: Engine; busy: boolean; run: Run; onCreated
   const [helpers, setHelpers] = useState(2);
   return (
     <Card>
-      <h2>2 · Lock savings in a vault</h2>
+      <h2>2. Lock savings in a vault</h2>
       <div className="keep-grid">
         {(['usd', 'ada'] as const).map((k) => (
           <button key={k} className={asset === k ? 'keep on' : 'keep'} onClick={() => setAsset(k)} aria-pressed={asset === k}>
@@ -300,7 +300,7 @@ function LoadVault(props: { engine: Engine; busy: boolean; run: Run; onLoaded: (
   const [ref, setRef] = useState('');
   return (
     <Card>
-      <h2>…or open a vault</h2>
+      <h2>Or open a vault you made before</h2>
       <label className="field"><span>Transaction hash of the vault</span><input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. 7d73aafb3284…" /></label>
       <button className="ghost" disabled={props.busy || ref.trim().length < 64} onClick={async () => {
         const v = await props.run('Open vault', () => props.engine.loadVault(ref));
@@ -330,7 +330,7 @@ function VaultPanel(props: {
   return (
     <>
       <Card>
-        <h2>3 · Your vault</h2>
+        <h2>3. Your vault</h2>
         <p className="muted">
           <code>{short(vault.ref)}</code>{' '}
           {engine.explorer(vault.ref) && <a href={engine.explorer(vault.ref)!} target="_blank" rel="noreferrer">explorer ↗</a>}
@@ -346,14 +346,14 @@ function VaultPanel(props: {
           <button className="primary" disabled={props.busy || view.claimableNow <= 0n} onClick={async () => {
             const r = await props.run('Claim', (st) => engine.claim(vault, st));
             if (r) props.onTx(`Claimed ${money(r.amount, k)}`, r.hash, r.vault);
-          }}>🎓 Claim {money(view.claimableNow, k)}</button>
+          }}>Claim {money(view.claimableNow, k)}</button>
           <button className="ghost" onClick={props.onClose} disabled={props.busy}>Close</button>
         </div>
       </Card>
 
       {showWords && props.phrases.length > 0 && (
         <Card className="live-words">
-          <h2>📝 Write these words down</h2>
+          <h2>Write these words down</h2>
           <p className="muted">They are the quantum-safe keys. They are shown only now and are never stored.</p>
           {props.phrases.map((ph, i) => (
             <p key={i}><b>{i === 0 ? 'You' : `Helper ${i}`}:</b> <code>{ph}</code></p>
@@ -369,12 +369,12 @@ function VaultPanel(props: {
           <button className="ghost" disabled={props.busy} onClick={async () => {
             const r = await props.run('Top up', (st) => engine.topUp(vault, parseAmount(add), st));
             if (r) props.onTx(`Added ${add} ${k === 'usd' ? 'dollars' : 'ADA'}`, r.hash, r.vault);
-          }}>➕ Add</button>
+          }}>Add</button>
         </div>
       </Card>
 
       <Card>
-        <h2>🛑 Stop the vault (council)</h2>
+        <h2>Stop the vault (council)</h2>
         <p className="muted">
           {view.guardians > 1 ? 'Any 2 of the 3 people must agree.' : 'Only the owner’s words are needed.'} Unvested money goes back to the wallet; money already earned stays for the student.
           The contract checks quantum-safe XMSS signatures on-chain.

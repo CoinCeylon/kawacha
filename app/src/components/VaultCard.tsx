@@ -7,7 +7,7 @@ import {
   guardianCancel, recoverGuardian, compoundGrowth, pendingGrowth, topUp, save, schedule, nowMs, verifyProof,
   RuleError, DEMO_POOL, type VaultState,
 } from '../lib/sim';
-import { Card, Money, Progress, Details } from './ui';
+import { Card, Money, Progress, Details, MonthStrip } from './ui';
 import { ProofViewer } from './ProofViewer';
 
 type Mode = 'idle' | 'stop' | 'add' | 'recover';
@@ -77,7 +77,7 @@ export function VaultCard({ v }: { v: VaultState }) {
           <span key={i} className="pill pill-safe">{fmt(t.agreed, { name: g.name })}</span>
         ) : (
           <button key={i} className="secondary" disabled={busy} onClick={() => setAgreed([...agreed, i])}>
-            ✍️ {fmt(t.agrees, { name: g.name })}
+            {fmt(t.agrees, { name: g.name })}
           </button>
         ),
       )}
@@ -88,20 +88,27 @@ export function VaultCard({ v }: { v: VaultState }) {
     <Card className="vault">
       <div className="vault-head">
         <div>
-          <h2>🎁 {v.name}</h2>
+          <h2>{v.name}</h2>
           <span className="muted">{v.relation}</span>{' '}
           <span className={usd ? 'pill pill-usd' : 'pill pill-ada'}>{usd ? t.badgeUsd : t.badgeAda}</span>
         </div>
         <span className="pill pill-safe">{v.closed ? t.allGiven : t.lockedSafe}</span>
       </div>
-      <Progress value={v.released} max={v.total} />
+      {(() => {
+        const months = v.tranche > 0n ? Number((v.total + v.tranche - 1n) / v.tranche) : 1;
+        const given = v.tranche > 0n ? Number(v.released / v.tranche) : 0;
+        const readyM = v.tranche > 0n ? Number(ready / v.tranche) : 0;
+        return months <= 24
+          ? <MonthStrip months={months} given={given} ready={readyM} caption={[fmt(t.stripGiven, { n: given }), fmt(t.stripLeft, { n: Math.max(0, months - given - readyM) })]} />
+          : <Progress value={v.released} max={v.total} />;
+      })()}
       <p className="big-line">{fmt(t.given, { given: m(v.released).main, total: m(v.total).main })}</p>
       {v.closed || (vested >= v.total && ready === 0n) ? (
         <p className="ok">{t.allGiven}</p>
       ) : (
         <>
-          {ready > 0n && <p className="ready">💰 {fmt(t.readyNow, { amount: m(ready).main })}</p>}
-          {next && <p>📅 {fmt(t.nextGift, { date: date(next, lang) })}</p>}
+          {ready > 0n && <p className="ready">{fmt(t.readyNow, { amount: m(ready).main })}</p>}
+          {next && <p>{fmt(t.nextGift, { date: date(next, lang) })}</p>}
         </>
       )}
 
@@ -127,9 +134,9 @@ export function VaultCard({ v }: { v: VaultState }) {
 
       {!v.closed && mode === 'idle' && (
         <div className="action-row">
-          <button className="secondary" onClick={() => setMode('add')}>➕ {t.addMore}</button>
-          {total > 0 && <button className="danger" onClick={() => { setAgreed([]); setMode('stop'); }}>✋ {t.stop}</button>}
-          {total > 1 && <button className="link" onClick={() => { setAgreed([]); setLost(0); setMode('recover'); }}>🔑 {t.lostWords}</button>}
+          <button className="secondary" onClick={() => setMode('add')}>{t.addMore}</button>
+          {total > 0 && <button className="danger" onClick={() => { setAgreed([]); setMode('stop'); }}>{t.stop}</button>}
+          {total > 1 && <button className="link" onClick={() => { setAgreed([]); setLost(0); setMode('recover'); }}>{t.lostWords}</button>}
         </div>
       )}
 
@@ -149,7 +156,7 @@ export function VaultCard({ v }: { v: VaultState }) {
           <AgreeList />
           <div className="action-row">
             <button className="secondary" onClick={() => setMode('idle')} disabled={busy}>{t.back}</button>
-            <button className="danger" disabled={busy || agreed.length < n} onClick={doStop}>{busy ? '⏳' : t.confirmStop}</button>
+            <button className="danger" disabled={busy || agreed.length < n} onClick={doStop}>{busy ? '…' : t.confirmStop}</button>
           </div>
         </div>
       )}
@@ -165,7 +172,7 @@ export function VaultCard({ v }: { v: VaultState }) {
           <AgreeList exclude={lost} />
           <div className="action-row">
             <button className="secondary" onClick={() => setMode('idle')} disabled={busy}>{t.back}</button>
-            <button className="primary" disabled={busy || agreed.length < n} onClick={doRecover}>{busy ? '⏳' : t.getNewWords}</button>
+            <button className="primary" disabled={busy || agreed.length < n} onClick={doRecover}>{busy ? '…' : t.getNewWords}</button>
           </div>
         </div>
       )}
