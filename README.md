@@ -73,6 +73,8 @@ Every transaction fits with the scripts inline — no reference-script deploymen
 
 **Midnight Preview (ledger 9):** GitHub → Actions → **Midnight Preview deploy** → Run workflow deploys the eligibility contract and runs a real zero-knowledge proof. The result is committed to `docs/midnight-deployment.json`.
 
+✅ **Deployed on Midnight Preview (13 Dec 2026):** contract `3ecb00c0e97d8b28b8b28052363bffa0e524e35fc8c4f7faed329bfccbcf76f4`. A student's real zero-knowledge eligibility proof was accepted on-chain (`proofsAccepted=1`). Transaction ids are in [docs/midnight-deployment.json](docs/midnight-deployment.json).
+
 ## Quick start
 
 ```bash

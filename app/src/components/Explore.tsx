@@ -7,7 +7,7 @@ import { xmssKeygen, xmssSign, xmssVerify, signatureBytes, letterKeyFromPhrase, 
 import { uintBE, concatBytes } from '@kawacha/core';
 import { useApp } from '../lib/context';
 import { Card } from './ui';
-import { LIVE_CONFIRMED, LIVE_STEPS, explorerTx, isHighlight } from '../lib/live';
+import { LIVE_CONFIRMED, LIVE_STEPS, MIDNIGHT, explorerTx, isHighlight } from '../lib/live';
 
 export function Explore() {
   const { price } = useApp();
@@ -209,6 +209,24 @@ function LiveProof() {
           </ol>
         </div>
       ))}
+      {MIDNIGHT && (
+        <div className="live-part">
+          <h3>🌙 Midnight Preview: private eligibility proof</h3>
+          <p className="muted">
+            Contract <code>{MIDNIGHT.contractAddress.slice(0, 16)}…</code> on Midnight Preview (ledger 9). The student proved
+            eligibility in zero knowledge: the vault id, holder key and monthly pseudonym never left their device.
+          </p>
+          <ol className="live-list">
+            {MIDNIGHT.steps.map((s) => (
+              <li key={s.step}>
+                {s.step === 'proveEligibility' ? '⭐ ' : ''}
+                {s.step} {s.txId ? <code>{s.txId.slice(0, 12)}…</code> : null}
+                {s.note ? <span className="muted"> — {s.note}</span> : null}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </Card>
   );
 }

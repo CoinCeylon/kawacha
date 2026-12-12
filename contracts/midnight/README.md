@@ -32,4 +32,6 @@ The compiled output in `managed/` is committed so the tests and the attester run
 
 The contract address and transaction ids are committed to `docs/midnight-deployment.json`.
 
+**Live:** contract `3ecb00c0e97d8b28b8b28052363bffa0e524e35fc8c4f7faed329bfccbcf76f4` on Midnight Preview. Deploy, credential issue, a zero-knowledge `proveEligibility` and the access log all confirmed, and the ledger read back shows `proofsAccepted=1`.
+
 **On your own Linux/macOS/WSL machine:** see [deploy/README.md](deploy/README.md).

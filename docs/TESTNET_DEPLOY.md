@@ -74,7 +74,7 @@ The attester reads each vault's tag from Cardano itself, so a claimant cannot li
 
 ## 3. Midnight (Preview, ledger 9)
 
-**One click:** GitHub → Actions → **Midnight Preview deploy** → Run workflow. GitHub's Linux machine compiles the contract with ZK keys (Compact 0.36.1), starts proof server 9.0.2, funds a wallet from the Preview faucet, registers DUST, deploys, issues a credential, runs a real zero-knowledge `proveEligibility`, logs an access, and commits `docs/midnight-deployment.json`.
+**One click:** GitHub → Actions → **Midnight Preview deploy** → Run workflow. GitHub's Linux machine compiles the contract with ZK keys (Compact 0.36.1), starts proof server 9.0.2, syncs a wallet (about 13 minutes the first time), waits for tNIGHT (the faucet refuses CI requests, so on the first run send tNIGHT by hand at faucet.preview.midnight.network to the address in the log; later runs reuse the cached wallet), registers DUST, deploys, issues a credential, runs a real zero-knowledge `proveEligibility`, logs an access, and commits `docs/midnight-deployment.json`.
 
 Local alternative (Linux/macOS/WSL + Docker): `contracts/midnight/deploy/README.md`.
 

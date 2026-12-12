@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * Real transactions on Cardano Preprod, written by `npm run demo:preprod`
  * (docs/deployments.json is the single source; this file only reads it).
@@ -18,3 +19,12 @@ export const explorerTx = (hash: string) => `https://${LIVE_NETWORK === 'mainnet
 
 /** The steps a judge should open first. */
 export const isHighlight = (s: LiveStep) => /quantum-safe|social recovery|rotates|drip/i.test(s.label);
+
+/**
+ * Midnight Preview deployment, written by the "Midnight Preview deploy"
+ * workflow (docs/midnight-deployment.json). Optional: absent until it has run.
+ */
+export interface MidnightStep { step: string; txId?: string; note?: string }
+export interface MidnightDeployment { network: string; contractAddress: string; deployedAt: string; steps: MidnightStep[] }
+const midnightFiles = import.meta.glob<MidnightDeployment>('../../../docs/midnight-deployment.json', { eager: true, import: 'default' });
+export const MIDNIGHT: MidnightDeployment | undefined = Object.values(midnightFiles)[0];
