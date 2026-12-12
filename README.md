@@ -4,6 +4,8 @@
 
 UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy & Trusted Applications**, **Digital Finance**, **Governance & Social Impact** · **Hybrid: Cardano + Midnight** · Apache-2.0
 
+**▶ Try it now: [kawacha.netlify.app](https://kawacha.netlify.app/)**. Nothing to install. Practice mode runs in your browser, with time travel to see months pass. **Use real Cardano** connects Lace on Preprod, or opens an in-browser Cardano sandbox where every transaction runs through the real Plutus scripts.
+
 ---
 
 ## Screens

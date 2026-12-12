@@ -7,6 +7,8 @@ npm run dev -w app        # http://localhost:5173
 npm run build -w app      # typecheck + production build in app/dist
 ```
 
+**Live:** [kawacha.netlify.app](https://kawacha.netlify.app/). To publish an update, run `pnpm build` in `app/` and drag the new `app/dist` folder onto the site's Production deploys area in Netlify (static hosting; no server or secrets needed).
+
 **Practice mode** (default) runs the rules from `vault.ak`, `stake.ak`, `fund.ak` and the Midnight contract with the real cryptography (XMSS council signing/verification, ML-KEM-1024 letters, ML-DSA-87 credentials, Ed25519 attesters, BLAKE2b) against a local simulated ledger.
 
 Screens: **Save money** (with trusted helpers and "how many must agree"), **My savings boxes** (growth, council stop, lost-words recovery), **Receive my money** (sealed letter → private proof with this month's code → money), **For schools & donors** (drip pool, enroll, sealed letters), **How does it work?** (hash checker, PQ signatures, sealed letters, rotating codes, fair draw, oracle, committee math). Only the network is simulated. Use the **time-travel slider** to jump months ahead for demos.
