@@ -6,7 +6,7 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 
 **▶ Try it now: [kawacha.netlify.app](https://kawacha.netlify.app/)**. Nothing to install. Practice mode runs in your browser, with time travel to see months pass. **Use real Cardano** connects Lace on Preprod, or opens an in-browser Cardano sandbox where every transaction runs through the real Plutus scripts.
 
-**🎬 Demo video:** [watch on YouTube](https://youtu.be/w0Anflx9n70)
+**🎬 Demo video:** [watch on YouTube](https://youtu.be/tMGeVDjY2xs)
 
 ---
 
