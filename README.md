@@ -6,6 +6,56 @@ UniHack 2026 · Theme: *Blockchain for Real-World Adoption* · Tracks: **Privacy
 
 **▶ Try it now: [kawacha.netlify.app](https://kawacha.netlify.app/)**. Nothing to install. Practice mode runs in your browser, with time travel to see months pass. **Use real Cardano** connects Lace on Preprod, or opens an in-browser Cardano sandbox where every transaction runs through the real Plutus scripts.
 
+**🎬 Demo video:** [watch on YouTube](https://youtu.be/REPLACE_WITH_VIDEO_ID) (3 minutes)
+
+---
+
+## Overview
+
+Kawacha is a savings vault for a child's education. A parent, grandparent or relative working abroad locks money once. A Cardano smart contract releases it to the student month by month, only while they are still studying. Nobody can take it early, and the vault stays safe for decades because its long-term key is quantum-safe. The student proves they are still eligible on Midnight, in zero knowledge, without handing over documents. Scholarship funds and alumni groups use the same vaults to pay students monthly from one shared pool.
+
+The app speaks **සිංහල, தமிழ் and English**, shows amounts in rupees, and works on a phone with no crypto knowledge.
+
+## Key features
+
+- **Monthly time-release vaults** on Cardano, in **steady US dollars** (USDM on mainnet) or in **ADA that earns staking rewards** for the vault.
+- **Quantum-safe guardian council**: the saver plus up to two trusted helpers; any *m* of *n* can stop the vault, with XMSS signatures verified inside the validator.
+- **Social recovery**: if the saver loses her 12 words, her helpers install new keys for her on-chain.
+- **Private eligibility on Midnight**: a zero-knowledge proof of "enrolled this term, income under the limit", with a new unlinkable code every month and a public log of every administrator access.
+- **Donor drip pool**: one scholarship fund feeds every enrolled student a fixed amount per month, never all at once.
+- **Quantum-safe sealed letters** from schools (ML-DSA-87 signatures, ML-KEM-1024 encryption).
+- **Fair scholarship draw** with commit–reveal randomness anyone can re-check.
+- **Elder-friendly app**: big buttons, three languages, rupee amounts, practice mode with time travel, and a live mode on real Cardano Preprod.
+
+## Who it's for
+
+| User | What they get |
+|---|---|
+| **Grandparents and parents** in Sri Lanka | Savings that reach the child gradually and only for education, with trusted helpers instead of a bank's paperwork |
+| **Families working abroad** (USD 8.07 bn of remittances to Sri Lanka in 2025) | Money that arrives locked for school, released monthly and visible to the whole family |
+| **Scholarship providers**: university bursary offices, alumni associations, NGOs (91,495 Mahapola and bursary students today) | Automatic monthly payouts, private eligibility checks and a public audit trail |
+| **Students** | Money on time, without handing over ID and income documents every term |
+
+More in [docs/ADOPTION.md](docs/ADOPTION.md).
+
+## How it uses Cardano and Midnight
+
+| Chain | What runs there |
+|---|---|
+| **Cardano** (Aiken, Plutus V3) | Five validators: the vault (vesting, top-ups, council stop, key rotation, social recovery), the receipt NFT, per-vault auto-staking, the donor drip pool, and the fair draw. XMSS/WOTS quantum-safe signatures are verified on-chain with `blake2b_256`. **15 transactions confirmed on Preprod** ([docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md)). |
+| **Midnight** (Compact) | The eligibility contract: credentials committed by the issuer, a zero-knowledge `proveEligibility` that hides the vault id and the student's key, unlinkable monthly pseudonyms and a public access log. **Deployed on Midnight Preview** with a real proof accepted on-chain ([docs/midnight-deployment.json](docs/midnight-deployment.json)). |
+| **Bridge** | Attesters read the month tag from Cardano and check the Midnight pseudonym; a 2-of-3 attester signature lets the vault release that month's money. |
+
+## Sustainability
+
+- **Families pay no platform fee**, only the Cardano network fee (about 0.2–0.6 ADA per action). Staking rewards usually cover that.
+- **Revenue:** 0.5% on education top-ups from abroad, and Rs. 50 per active student per month from institutions. Kawacha takes **nothing** from staking rewards: the contract sends them back into the same vault.
+- **Costs:** about USD 200 a month (chain data, three attester servers, a Midnight proof server, static hosting). Break-even is about 100 institution students plus USD 30 k of monthly top-ups, which is within a pilot.
+- **Keeps working without us:** open source (Apache-2.0) and non-custodial. The contracts and the CLI are all anyone needs to use a vault.
+- **No token of our own**, so there is nothing to speculate on.
+
+Figures, sources and a three-year scenario: [docs/REVENUE.md](docs/REVENUE.md).
+
 ---
 
 ## Screens
@@ -78,6 +128,8 @@ Every transaction fits with the scripts inline — no reference-script deploymen
 ✅ **Deployed on Midnight Preview (13 Dec 2026):** contract `3ecb00c0e97d8b28b8b28052363bffa0e524e35fc8c4f7faed329bfccbcf76f4`. A student's real zero-knowledge eligibility proof was accepted on-chain (`proofsAccepted=1`). Transaction ids are in [docs/midnight-deployment.json](docs/midnight-deployment.json).
 
 ## Quick start
+
+No configuration is needed to run the app or the tests. A `.env` file is only needed for the optional live Preprod run below.
 
 ```bash
 # 1. prerequisites: Node 20+, then the two compilers (Aiken + Compact)
